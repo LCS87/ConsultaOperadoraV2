@@ -5,14 +5,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * Fase 2 — cobertura completa de {@link DeduplicationService} e
- * {@link EmpresaRegistro} (getters individuais, reset e cópia defensiva).
- */
 class DeduplicacaoERegistroTest {
-
-    // ---------- DeduplicationService ----------
-
     @Test
     void resetLimpaHistoricoEPermiteReuso() {
         DeduplicationService dedup = new DeduplicationService();
@@ -23,10 +16,8 @@ class DeduplicacaoERegistroTest {
         dedup.reset();
 
         assertThat(dedup.uniqueCount()).isZero();
-        assertThat(dedup.registerIfNew("11222333000181")).isTrue(); // visto de novo após reset
+        assertThat(dedup.registerIfNew("11222333000181")).isTrue();
     }
-
-    // ---------- EmpresaRegistro ----------
 
     private static EmpresaRegistro registro() {
         return EmpresaRegistro.fromRow(new String[]{
@@ -36,7 +27,7 @@ class DeduplicacaoERegistroTest {
     @Test
     void gettersExpoemColunasNaOrdemDoExport() {
         EmpresaRegistro r = registro();
-        assertThat(r.cnpj()).isEqualTo("11222333000181");      // trim aplicado
+        assertThat(r.cnpj()).isEqualTo("11222333000181");
         assertThat(r.razaoSocial()).isEqualTo("ACME LTDA");
         assertThat(r.enderecoCompleto()).isEqualTo("Rua A, 100");
         assertThat(r.email()).isEqualTo("contato@acme.com");
@@ -49,11 +40,11 @@ class DeduplicacaoERegistroTest {
         EmpresaRegistro r = registro();
         String[] c1 = r.asColumns();
         String[] c2 = r.asColumns();
-        assertThat(c1).isNotSameAs(c2);           // arrays distintos
+        assertThat(c1).isNotSameAs(c2);
         assertThat(c1).containsExactlyElementsOf(java.util.List.of(
                 " 11222333000181 ", "ACME LTDA", "Rua A, 100", "contato@acme.com", "2020", "(82) 3311-1200"));
         c1[1] = "MUTADA";
-        assertThat(r.razaoSocial()).isEqualTo("ACME LTDA"); // estado interno intacto
+        assertThat(r.razaoSocial()).isEqualTo("ACME LTDA");
     }
 
     @Test

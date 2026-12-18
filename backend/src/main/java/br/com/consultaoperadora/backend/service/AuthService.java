@@ -22,13 +22,8 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
 
-/**
- * Autenticacao da Fase 5: login com BCrypt + emissao de access token JWT e
- * refresh token opaco persistido (com rotacao e revogacao no logout).
- */
 @Service
 public class AuthService {
-
     private static final SecureRandom RANDOM = new SecureRandom();
 
     private final AuthenticationManager authenticationManager;
@@ -66,7 +61,6 @@ public class AuthService {
         return emitirTokens(user);
     }
 
-    /** Rotaciona o refresh token: o antigo e revogado e um novo par e emitido. */
     @Transactional
     public TokenResponse refresh(String refreshToken) {
         RefreshTokenEntity atual = refreshTokens.findByToken(refreshToken)
@@ -77,6 +71,7 @@ public class AuthService {
         AppUserEntity user = users.findById(atual.getUserId())
                 .filter(AppUserEntity::isAtivo)
                 .orElseThrow(() -> new RefreshTokenInvalidoException("Usuario inativo ou inexistente."));
+        // Rotação: o refresh usado é revogado e um novo par é emitido.
         atual.setRevogado(true);
         refreshTokens.save(atual);
         return emitirTokens(user);

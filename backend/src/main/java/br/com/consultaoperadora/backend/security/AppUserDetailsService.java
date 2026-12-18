@@ -8,10 +8,8 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 
-/** Carrega credenciais e papeis (ROLE_ADMIN / ROLE_USER) do banco para o login. */
 @Service
 public class AppUserDetailsService implements UserDetailsService {
-
     private final AppUserRepository users;
 
     public AppUserDetailsService(AppUserRepository users) {

@@ -20,28 +20,16 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-/**
- * Motor de classificação sob demanda (Fase 3 — API REST).
- *
- * Reaplica exatamente as mesmas regras do pipeline CLI (Fases 0-2), porém em
- * modo "on demand": recebe um arquivo CSV (ex.: upload via HTTP) e devolve o
- * resultado classificado em memória, sem escrever arquivos de saída.
- *
- * É intencionalmente uma classe POJO (sem dependência de Spring) para manter o
- * núcleo reutilizável e testável; a camada web apenas o envolve.
- */
 public final class MotorClassificacaoService {
-
     private static final Logger log = LoggerFactory.getLogger(MotorClassificacaoService.class);
 
-    /** Resultado imutável da classificação de um arquivo. */
     public record Resultado(
             String fileName,
             String uf,
             long linhasLidas,
             int registrosUnicos,
-            Map<String, Long> contagemPorOperadora,          // token -> qtd (ex.: CLARO -> 12)
-            Map<String, List<String[]>> detalhePorOperadora) { // token -> colunas (6)
+            Map<String, Long> contagemPorOperadora,
+            Map<String, List<String[]>> detalhePorOperadora) {
     }
 
     private final List<String> ufsPermitidas;
@@ -51,29 +39,14 @@ public final class MotorClassificacaoService {
         this.ufsPermitidas = List.copyOf(ufsPermitidas);
     }
 
-    /**
-     * Classifica um arquivo CSV presente em disco.
-     *
-     * @throws IllegalArgumentException se o nome não corresponde a nenhuma UF permitida
-     * @throws IOException              em falha de leitura/validação do CSV
-     */
     public Resultado classificarArquivo(Path csvPath) throws IOException {
         return classificarArquivo(csvPath, true);
     }
 
-    /**
-     * @param validarDigitosVerificadores {@code true} (API REST): critério rígido da
-     *        Receita (formato + DV). {@code false} (CLI/paridade): apenas 14 dígitos.
-     */
     public Resultado classificarArquivo(Path csvPath, boolean validarDigitosVerificadores) throws IOException {
         return classificarArquivo(csvPath, csvPath.getFileName().toString(), validarDigitosVerificadores);
     }
 
-    /**
-     * Classifica usando um nome de arquivo lógico (ex.: nome original do upload)
-     * para extração de UF e preenchimento do resultado, sem depender do nome
-     * físico/temporário em disco.
-     */
     public Resultado classificarArquivo(Path csvPath, String nomeArquivoLogico) throws IOException {
         return classificarArquivo(csvPath, nomeArquivoLogico, true);
     }
@@ -102,15 +75,15 @@ public final class MotorClassificacaoService {
             counters[0]++;
             EmpresaRegistro registro = EmpresaRegistro.fromRow(rowData);
             if (registro == null) {
-                return; // linha incompleta (paridade com legado)
+                return;
             }
             if (validarDigitosVerificadores
                     ? !CnpjValidator.isValidoCompleto(registro.cnpj())
                     : !CnpjValidator.isFormatoValido(registro.cnpj())) {
-                return; // API REST usa critério rígido: formato + dígitos verificadores
+                return;
             }
             if (!dedup.registerIfNew(registro.cnpj())) {
-                return; // duplicado no arquivo
+                return;
             }
             counters[1]++;
             Operadora operadora = OperadoraClassifier.classify(registro.telefonesRaw());
@@ -133,7 +106,6 @@ public final class MotorClassificacaoService {
         return new Resultado(fileName, uf, counters[0], (int) counters[1], contagem, detalhe);
     }
 
-    /** Mesma lógica de extração de UF usada pelo pipeline CLI (paridade). */
     String extrairUf(String fileName) {
         String lowerCaseName = fileName.toLowerCase(Locale.ROOT);
         for (String uf : ufsPermitidas) {

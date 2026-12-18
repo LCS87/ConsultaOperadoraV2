@@ -10,13 +10,7 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
 
-/**
- * Escrita de CSV de saída (Fase 1) — extraído de {@code Main.exportToCSV}.
- * Formato preservado: delimitador ';', sem aspas, cabeçalho fixo de 6 colunas,
- * nome "{UF} - {OPERADORA}.csv".
- */
 public final class CsvWriterService {
-
     private static final Logger log = LoggerFactory.getLogger(CsvWriterService.class);
 
     private final Path outputFolder;
@@ -25,11 +19,6 @@ public final class CsvWriterService {
         this.outputFolder = outputFolder;
     }
 
-    /**
-     * Escreve os registros no arquivo da operadora informada.
-     *
-     * @return 1 se um arquivo foi gerado, 0 se lista vazia ou erro de IO
-     */
     public int export(String state, String operadoraFileNameToken, List<EmpresaRegistro> data) {
         if (data == null || data.isEmpty()) {
             return 0;

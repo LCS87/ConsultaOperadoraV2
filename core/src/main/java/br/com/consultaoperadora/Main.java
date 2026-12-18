@@ -8,19 +8,9 @@ import org.slf4j.LoggerFactory;
 
 import java.io.File;
 
-/**
- * Bootstrap CLI (Fase 1).
- *
- * Agora apenas inicializa: carrega config, trata argumentos e imprime o
- * relatório final. Todo o pipeline vive em {@link ProcessamentoBatchService}
- * e as regras em serviços dedicados (br.com.consultaoperadora.service.*).
- */
 public class Main {
-
     static {
-        // No CLI usamos logback-cli.xml (console + arquivo). O nome difere de
-        // logback.xml para não sobrescrever a configuração de log do backend
-        // Spring Boot quando o core é empacotado dentro dele.
+        // Nome próprio para não sobrescrever o logback do backend no fat JAR.
         if (System.getProperty("logback.configurationFile") == null) {
             System.setProperty("logback.configurationFile", "logback-cli.xml");
         }
@@ -47,7 +37,7 @@ public class Main {
             return;
         }
 
-        // Permite override por argumento posicional: java -jar app.jar <input> [output]
+        // Override posicional: java -jar app.jar <input> [output]
         if (args.length >= 1) {
             config = reloadWithOverrides(config, args);
         }

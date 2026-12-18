@@ -14,16 +14,9 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/**
- * Fase 2 — testes unitários de {@link CsvReaderService} e {@link CsvWriterService}
- * usando @TempDir (sem mocks frágeis de stream).
- */
 class CsvIoServicesTest {
-
     @TempDir
     Path tmp;
-
-    // ---------- CsvReaderService ----------
 
     @Test
     void leLinhasEmStreamingPulandoCabecalho() throws IOException {
@@ -67,7 +60,7 @@ class CsvIoServicesTest {
     @Test
     void falhaDeValidacaoCsvViraIOExceptionComNomeDoArquivo() throws IOException {
         Path csv = tmp.resolve("quebrado.csv");
-        // aspas não fechadas -> CsvValidationException do OpenCSV
+
         Files.writeString(csv, "h1;h2;h3;h4;h5;h6\n\"aberto;c;d;e;f;g\n", StandardCharsets.ISO_8859_1);
 
         CsvReaderService reader = new CsvReaderService(StandardCharsets.ISO_8859_1);
@@ -76,8 +69,6 @@ class CsvIoServicesTest {
                 .isInstanceOf(IOException.class)
                 .hasMessageContaining("quebrado.csv");
     }
-
-    // ---------- CsvWriterService ----------
 
     private static EmpresaRegistro registro(String cnpj, String razao) {
         return new EmpresaRegistro(new String[]{cnpj, razao, "End", "e@x.com", "2020", "82-33111200"});
@@ -116,7 +107,6 @@ class CsvIoServicesTest {
 
     @Test
     void erroDeIoRetornaZeroSemLancarExcecao() {
-        // pasta de saida inexistente -> FileWriter falha -> metodo degrada para 0 (paridade legado)
         CsvWriterService writer = new CsvWriterService(tmp.resolve("nao_existe"));
         assertThat(writer.export("AL", "VIVO", List.of(registro("12345678000199", "X")))).isZero();
     }

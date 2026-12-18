@@ -15,15 +15,9 @@ import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * Garante que o application.properties do backend e realmente carregado no
- * profile default (regressao: um spring.config.activate.on-profile sem o
- * separador '#---' desativava o arquivo inteiro e o app caia em H2 :mem:).
- */
 @SpringBootTest
 @ActiveProfiles("test")
 class ConfiguracaoAplicacaoTest {
-
     private static final String APPLICATION_PROPERTIES = "application.properties";
 
     @Autowired
@@ -35,22 +29,20 @@ class ConfiguracaoAplicacaoTest {
         assertThat(environment.getProperty("spring.jpa.hibernate.ddl-auto")).isEqualTo("validate");
         assertThat(environment.getProperty("spring.servlet.multipart.max-file-size")).isEqualTo("50MB");
         assertThat(environment.getProperty("spring.servlet.multipart.max-request-size")).isEqualTo("50MB");
-        // No profile de teste o datasource e sobrescrito por application-test.properties
+
         assertThat(environment.getProperty("spring.datasource.url"))
                 .startsWith("jdbc:h2:mem:consultaoperadora-test-");
     }
 
     @Test
     void datasourcePadraoEhArquivoPersistenteENaoMemoria() throws IOException {
-        // Carrega SOMENTE o documento default (o 2o documento e o profile postgres,
-        // que sobrescreve spring.datasource.url e nao pode ser considerado aqui).
         String documentoDefault = documentos()[0];
         Properties props = new Properties();
         props.load(new StringReader(documentoDefault));
         assertThat(props.getProperty("spring.datasource.url"))
                 .contains("jdbc:h2:file:")
                 .contains("./data/banco/consultaoperadora")
-                .doesNotContain("DB_CLOSE_ON_EXIT=FALSE"); // combinacao invalida com AUTO_SERVER no H2 2.2
+                .doesNotContain("DB_CLOSE_ON_EXIT=FALSE");
         assertThat(props.getProperty("spring.jpa.hibernate.ddl-auto")).isEqualTo("validate");
         assertThat(props.getProperty("spring.jpa.open-in-view")).isEqualTo("false");
         assertThat(props.getProperty("spring.servlet.multipart.max-file-size")).isEqualTo("50MB");

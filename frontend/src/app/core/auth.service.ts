@@ -43,7 +43,6 @@ export class AuthService {
       .pipe(tap((resposta) => this.persistir(resposta)));
   }
 
-  /** Renova os tokens; chamadas concorrentes compartilham a mesma requisicao. */
   refresh(): Observable<TokenResponse> {
     if (this.refreshEmAndamento$) {
       return this.refreshEmAndamento$;
@@ -76,7 +75,6 @@ export class AuthService {
     void this.router.navigate(['/login']);
   }
 
-  /** Chamado quando o refresh falha ou nao ha como renovar a sessao. */
   sessaoExpirada(): void {
     const estavaAutenticado = this.sessao() !== null;
     this.limparSessao();
@@ -90,7 +88,7 @@ export class AuthService {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(resposta));
     } catch {
-      // storage indisponivel (ex.: modo privado) - mantem apenas em memoria
+      // localStorage indisponível: a sessão continua apenas em memória.
     }
   }
 
@@ -99,7 +97,7 @@ export class AuthService {
     try {
       localStorage.removeItem(STORAGE_KEY);
     } catch {
-      // ignora
+      // storage indisponível
     }
   }
 
@@ -127,7 +125,7 @@ export class AuthService {
         };
       }
     } catch {
-      // storage corrompido - ignora
+      // storage vazio ou corrompido: inicia sem sessão.
     }
     return null;
   }

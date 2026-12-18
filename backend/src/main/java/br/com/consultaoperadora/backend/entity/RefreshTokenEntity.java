@@ -9,14 +9,9 @@ import jakarta.persistence.Table;
 
 import java.time.Instant;
 
-/**
- * Refresh token opaco (aleatorio, nao-JWT) persistido para permitir revogacao
- * real no logout e rotacao a cada renovacao (Fase 5 - Security).
- */
 @Entity
 @Table(name = "refresh_token")
 public class RefreshTokenEntity {
-
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;

@@ -13,13 +13,7 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/**
- * Teste de regressão E2E da Fase 1: roda o pipeline refatorado sobre um CSV de
- * exemplo e verifica os arquivos de saída {UF} - {OPERADORA}.csv, métricas e
- * contadores — o mesmo cenário validado manualmente na Fase 0.
- */
 class ProcessamentoPipelineRegressaoTest {
-
     @TempDir
     Path inputDir;
 
@@ -48,7 +42,7 @@ class ProcessamentoPipelineRegressaoTest {
             int exitCode = new ProcessamentoBatchService(cfg, metricas).run(inputDir.toFile());
 
             assertEquals(0, exitCode, "pipeline não pode ter falhas");
-            // linhas válidas únicas: Empresa Valida (FIXO), Moveis Claro, Sem Telefone, Linha Curta => 4
+
             assertEquals(4, metricas.getRegistrosProcessados());
             assertEquals(metricas.getSuccessfulFiles(), 1);
             assertEquals(0, metricas.getFailedFiles());
@@ -66,7 +60,6 @@ class ProcessamentoPipelineRegressaoTest {
                         e.getKey() + " deveria conter " + e.getValue());
             }
 
-            // duplicata descartada: apenas 1 linha com o CNPJ 12345678000199 no total exportado
             long countFixo = Files.readAllLines(outputDir.resolve("AL - FIXO.csv"), StandardCharsets.ISO_8859_1)
                     .stream().filter(l -> l.startsWith("12345678000199")).count();
             assertEquals(1, countFixo);

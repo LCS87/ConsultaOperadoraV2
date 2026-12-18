@@ -11,11 +11,7 @@ import java.nio.file.Path;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/**
- * Fase 2 — testes unitários de {@link CsvDelimiterDetector}.
- */
 class CsvDelimiterDetectorTest {
-
     @TempDir
     Path tmp;
 
@@ -36,14 +32,11 @@ class CsvDelimiterDetectorTest {
 
     @Test
     void venceEmpatePelaOrdemDeTentativaVirgulaPrimeiro() throws IOException {
-        // mesmo nº de colunas para ',' e ';' -> mantém o primeiro candidato (',')
         assertThat(CsvDelimiterDetector.detectFromHeader("a,b;c,d", "t.csv")).isEqualTo(',');
     }
 
     @Test
     void cabecalhoComMenosColunasQueOEsperadoAvisaMasNaoFalha() throws IOException {
-        // maxColumns=3 < EXPECTED_MIN_COLUMNS=6 -> log.warn e melhor palpite ';'?
-        // Não: ';' gera 3 colunas, ',' e TAB geram 1. O melhor continua ';'.
         assertThat(CsvDelimiterDetector.detectFromHeader("a;b;c", "t.csv")).isEqualTo(';');
     }
 

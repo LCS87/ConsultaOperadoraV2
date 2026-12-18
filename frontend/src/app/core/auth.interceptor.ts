@@ -5,10 +5,6 @@ import { AuthService } from './auth.service';
 
 const ROTAS_AUTH = ['/api/v1/auth/login', '/api/v1/auth/refresh', '/api/v1/auth/logout'];
 
-/**
- * Anexa o access token JWT nas chamadas /api e, em caso de 401, tenta renovar
- * uma unica vez via refresh token (com rotacao) e repete a requisicao original.
- */
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const auth = inject(AuthService);
   const ehApi = req.url.startsWith('/api/');

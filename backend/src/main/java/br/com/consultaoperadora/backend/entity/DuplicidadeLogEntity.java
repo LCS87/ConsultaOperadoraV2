@@ -12,18 +12,11 @@ import jakarta.persistence.UniqueConstraint;
 
 import java.time.Instant;
 
-/**
- * Auditoria de descartes por duplicidade (Fase 4): registra QUAL CNPJ foi
- * descartado, em QUAL job e POR QUE (já existia no banco ou repetido dentro
- * do próprio arquivo). Substitui o HashSet volátil do CLI por evidência
- * persistente e consultável.
- */
 @Entity
 @Table(name = "duplicidade_log",
         uniqueConstraints = @UniqueConstraint(name = "uk_dup_job_cnpj", columnNames = {"job_id", "cnpj"}),
         indexes = @Index(name = "idx_dup_cnpj", columnList = "cnpj"))
 public class DuplicidadeLogEntity {
-
     public static final String MOTIVO_JA_EXISTENTE_BANCO = "CNPJ_JA_PERSISTIDO";
     public static final String MOTIVO_REPETIDO_NO_ARQUIVO = "DUPLICADO_INTERNO";
 

@@ -1,6 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
 
-/** Extrai a mensagem amigavel dos erros JSON padronizados do backend. */
 export function mensagemErroHttp(erro: unknown): string {
   if (erro instanceof HttpErrorResponse) {
     if (erro.status === 0) {

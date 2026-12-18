@@ -27,21 +27,9 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
-/**
- * Orquestração do pipeline (Fase 1) — substitui o miolo de {@code Main}.
- *
- * Fluxo por arquivo (idêntico ao legado):
- *  detecção de delimitador -> leitura em streaming -> validação de CNPJ ->
- *  deduplicação -> classificação de operadora -> agrupamento -> exportação CSV.
- *
- * Arquivos são processados em paralelo (thread pool configurável); cada thread
- * usa um DeduplicationService próprio (escopo por arquivo, como no original).
- */
 public final class ProcessamentoBatchService {
-
     private static final Logger log = LoggerFactory.getLogger(ProcessamentoBatchService.class);
 
-    /** Ordem de escrita dos arquivos == ordem do legado (CLARO, VIVO, TIM, OI, FIXO, SEM_OPERADORA). */
     private static final List<Operadora> OPERADORAS_EM_ORDEM =
             List.of(Operadora.CLARO, Operadora.VIVO, Operadora.TIM, Operadora.OI,
                     Operadora.FIXO, Operadora.SEM_OPERADORA);
@@ -59,10 +47,6 @@ public final class ProcessamentoBatchService {
         this(config, metricas, config.getUfsPermitidas());
     }
 
-    /**
-     * Sobrecarga da Fase 3: permite ao backend HTTP usar um conjunto de UFs
-     * diferente do config global (ex.: validação de upload por requisição).
-     */
     public ProcessamentoBatchService(AppConfig config, MetricasProcessamento metricas, List<String> ufsPermitidas) {
         this.config = config;
         this.ufsPermitidas = List.copyOf(ufsPermitidas);
@@ -71,7 +55,6 @@ public final class ProcessamentoBatchService {
         this.writerService = new CsvWriterService(config.getOutputFolder());
     }
 
-    /** Executa sobre a pasta de entrada. @return 0 se tudo ok, 1 se houve falhas. */
     public int run(File inputDir) {
         try {
             Files.createDirectories(config.getOutputFolder());
@@ -86,7 +69,7 @@ public final class ProcessamentoBatchService {
                     ufsPermitidas);
             return 0;
         }
-        Arrays.sort(csvFiles); // ordem determinística entre execuções
+        Arrays.sort(csvFiles);
         log.info("Arquivos das UFs permitidas encontrados: {}", csvFiles.length);
 
         ExecutorService executor = Executors.newFixedThreadPool(config.getThreadPoolSize());
@@ -116,7 +99,6 @@ public final class ProcessamentoBatchService {
         return metricas.houveFalhas() ? 1 : 0;
     }
 
-    /** Filtra CSV cujo nome contém uma UF permitida delimitada por '_' (ex.: al_ativos.csv ou ativos_al.csv). */
     public boolean isMatchingCsv(String fileName) {
         String lowerCaseName = fileName.toLowerCase(Locale.ROOT);
         if (!lowerCaseName.endsWith(".csv")) {
@@ -130,7 +112,6 @@ public final class ProcessamentoBatchService {
         });
     }
 
-    /** Extrai a UF do nome do arquivo; fallback estrutural idêntico ao legado. */
     public String extractStateFromFileName(String fileName) {
         String lowerCaseName = fileName.toLowerCase(Locale.ROOT);
         for (String uf : ufsPermitidas) {
@@ -170,24 +151,24 @@ public final class ProcessamentoBatchService {
             return;
         }
 
-        long[] counters = {0, 0}; // [0]=linhas totais, [1]=únicos válidos
+        long[] counters = {0, 0};
 
         try {
             readerService.forEachLine(csvFile, detectedDelimiter, rowData -> {
                 counters[0]++;
                 EmpresaRegistro registro = EmpresaRegistro.fromRow(rowData);
                 if (registro == null) {
-                    return; // linha incompleta
+                    return;
                 }
                 if (counters[0] <= 5) {
                     log.debug("Linha {} extração: CNPJ='{}', Telefones='{}'",
                             counters[0], registro.cnpj(), registro.telefonesRaw());
                 }
                 if (!CnpjValidator.isFormatoValido(registro.cnpj())) {
-                    return; // CNPJ inválido
+                    return;
                 }
                 if (!dedup.registerIfNew(registro.cnpj())) {
-                    return; // duplicado no arquivo
+                    return;
                 }
                 counters[1]++;
 
@@ -207,7 +188,7 @@ public final class ProcessamentoBatchService {
             int filesWritten = 0;
             for (Operadora o : OPERADORAS_EM_ORDEM) {
                 List<EmpresaRegistro> bucket = operadoraData.get(o);
-                metricas.addRegistroOperadora(o.fileNameToken(), bucket.size()); // Fase 3: dashboard
+                metricas.addRegistroOperadora(o.fileNameToken(), bucket.size());
                 filesWritten += writerService.export(state, o.fileNameToken(), bucket);
             }
             metricas.incrementCsvFilesGerados(filesWritten);
@@ -225,7 +206,6 @@ public final class ProcessamentoBatchService {
                     state, MetricasProcessamento.formatNumber(uniqueCount),
                     MetricasProcessamento.formatNumber(total), filesWritten,
                     MetricasProcessamento.formatDuration(duration));
-
         } catch (IOException e) {
             log.error("Erro ao processar arquivo (CSVReader falhou): {} - {}", csvFile.getName(), e.getMessage());
             metricas.markFileFailure();

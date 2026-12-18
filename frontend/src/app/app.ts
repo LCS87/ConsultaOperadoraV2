@@ -30,7 +30,7 @@ export class App {
       try {
         localStorage.setItem(TEMA_KEY, tema);
       } catch {
-        // storage indisponivel
+        // storage indisponível: o tema segue apenas em memória.
       }
     });
 
@@ -66,7 +66,7 @@ export class App {
         return salvo;
       }
     } catch {
-      // ignora
+      // storage indisponível
     }
     return 'light';
   }

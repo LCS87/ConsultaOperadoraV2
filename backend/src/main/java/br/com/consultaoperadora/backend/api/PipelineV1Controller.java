@@ -37,17 +37,11 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 
-/**
- * API v1 com persistência (Fase 4). Versão de URL `/api/v1` conforme plano;
- * os endpoints legados da Fase 3 continuam ativos até o frontend (Fase 6)
- * consumir apenas esta superfície.
- */
 @RestController
 @RequestMapping("/api/v1")
 @Tag(name = "Pipeline v1", description = "Upload, processamento, consulta e dashboard backed pelo banco (JPA/Hibernate)")
 @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
 public class PipelineV1Controller {
-
     private final UploadProcessingService uploads;
     private final IngestaoService ingestao;
     private final br.com.consultaoperadora.backend.repository.EmpresaRegistroRepository registrosRepo;
@@ -69,8 +63,6 @@ public class PipelineV1Controller {
     public ResponseEntity<JobResponse> upload(@RequestPart("file") MultipartFile file) throws IOException {
         ProcessamentoJobEntity job;
         try {
-            // ingestao.processar lanca IOException (verificado) -> embalada em UncheckedIOException
-            // e desembalada no catch abaixo.
             job = uploads.processarComPersistencia(file, (path, nomeOriginal) -> {
                 try {
                     return ingestao.processar(path, nomeOriginal);
@@ -135,7 +127,7 @@ public class PipelineV1Controller {
         String ufNorm = (uf == null || uf.isBlank()) ? null : uf.trim().toUpperCase(java.util.Locale.ROOT);
 
         StreamingResponseBody body = out -> {
-            out.write(new byte[]{(byte) 0xEF, (byte) 0xBB, (byte) 0xBF}); // BOM p/ Excel
+            out.write(new byte[]{(byte) 0xEF, (byte) 0xBB, (byte) 0xBF});
             Writer w = new OutputStreamWriter(out, StandardCharsets.UTF_8);
             w.write("cnpj_completo,razao_social,endereco_completo,email,ano_abertura,telefones,operadora,uf\n");
             int pagina = 0;

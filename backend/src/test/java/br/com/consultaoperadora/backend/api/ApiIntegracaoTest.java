@@ -19,16 +19,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/**
- * Testes de integracao da API REST (Fase 3): sobem o contexto Spring completo
- * e exercitam os endpoints com MockMvc, incluindo Swagger/OpenAPI.
- */
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @WithMockUser(username = "admin", roles = {"ADMIN", "USER"})
 class ApiIntegracaoTest {
-
     @Autowired
     private MockMvc mockMvc;
 

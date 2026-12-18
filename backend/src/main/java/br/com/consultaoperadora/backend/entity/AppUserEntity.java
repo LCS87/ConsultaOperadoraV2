@@ -11,11 +11,9 @@ import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
 
-/** Usuario da API (Fase 5 - Security). Senha sempre em hash BCrypt. */
 @Entity
 @Table(name = "app_user")
 public class AppUserEntity {
-
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -29,7 +27,6 @@ public class AppUserEntity {
     @Column(nullable = false, length = 120)
     private String nome;
 
-    /** Lista separada por virgula, ex.: {@code ROLE_ADMIN,ROLE_USER}. */
     @Column(nullable = false, length = 120)
     private String roles;
 

@@ -37,28 +37,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
-/**
- * Serviço de ingestão com persistência (Fase 4).
- *
- * Reaplica as MESMAS regras do core (CNPJ, normalização, classificação), porém
- * grava cada registro classificado no banco. A deduplicação deixa de ser um
- * HashSet em memória e passa a ter DUAS camadas persistentes:
- *   1. dentro do arquivo (Set local, paridade com o legado);
- *   2. entre execuções (consulta + UNIQUE em empresa_registro.cnpj) —
- *      reprocessar o mesmo arquivo não duplica CNPJs.
- * Todo descarte é auditado em {@code duplicidade_log}.
- *
- * Transações (deliberadamente curtas e explícitas):
- *   1. arquivo_origem + processamento_job (EM_EXECUCAO) são commitados antes
- *      da leitura, para que o job exista mesmo se o processamento falhar;
- *   2. registros + auditoria + conclusão do job rodam em uma transação: em
- *      falha, apenas os registros parciais são revertidos;
- *   3. a marcação de FALHA roda em REQUIRES_NEW, sobrevivendo ao rollback da
- *      transação de processamento (antes o status FALHA era perdido).
- */
 @Service
 public class IngestaoService {
-
     private static final Logger log = LoggerFactory.getLogger(IngestaoService.class);
 
     private final ArquivoOrigemRepository arquivos;
@@ -86,24 +66,14 @@ public class IngestaoService {
                 .collect(java.util.stream.Collectors.toCollection(java.util.LinkedHashSet::new));
         this.tx = new TransactionTemplate(txManager);
         this.txNovaTransacao = new TransactionTemplate(txManager);
+        // REQUIRES_NEW: a marcação de FALHA precisa sobreviver ao rollback dos registros.
         this.txNovaTransacao.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
 
-    /**
-     * Processa um CSV já materializado em disco, usando o nome do próprio arquivo
-     * como nome de origem.
-     *
-     * @throws IllegalArgumentException nome do arquivo sem UF permitida
-     * @throws IOException              falha de leitura/parse do CSV
-     */
     public ProcessamentoJobEntity processar(java.nio.file.Path csvPath) throws IOException {
         return processar(csvPath.toFile(), csvPath.getFileName().toString());
     }
 
-    /**
-     * Processa um CSV em disco registrando na auditoria o nome de origem informado
-     * (ex.: nome original do upload, que difere do nome do arquivo temporário).
-     */
     public ProcessamentoJobEntity processar(java.nio.file.Path csvPath, String nomeArquivoInformado)
             throws IOException {
         return processar(csvPath.toFile(), nomeArquivoInformado);
@@ -130,7 +100,7 @@ public class IngestaoService {
             throw new UncheckedIOException(e);
         }
 
-        // Transação 1: persiste arquivo + job EM_EXECUCAO (commit imediato).
+        // O job é criado em transação própria para existir mesmo se a ingestão falhar.
         ProcessamentoJobEntity job = tx.execute(status -> {
             ArquivoOrigemEntity arquivo = new ArquivoOrigemEntity();
             arquivo.setNomeArquivo(nomeArquivo);
@@ -146,7 +116,7 @@ public class IngestaoService {
             novo.setArquivo(arquivo);
             novo.setStatus(StatusProcessamento.EM_EXECUCAO);
             novo.setIniciadoEm(Instant.now());
-            return jobs.save(novo); // IDENTITY -> id disponível imediatamente
+            return jobs.save(novo);
         });
         if (job == null) {
             throw new IllegalStateException("Falha ao criar o job de processamento para " + nomeArquivo);
@@ -155,28 +125,27 @@ public class IngestaoService {
 
         Set<String> vistosNoArquivo = new HashSet<>();
         Map<Operadora, Integer> contagem = new LinkedHashMap<>();
-        // [0]=lidas, [1]=inseridos, [2]=invalidos, [3]=duplicados
+
         long[] counters = {0, 0, 0, 0};
-        // chaves (jobId,cnpj) já auditadas — evita violar uk_dup_job_cnpj quando o
-        // mesmo CNPJ se repete mais de uma vez dentro do arquivo
+
         Set<String> logsJaGravados = new HashSet<>();
 
         try {
-            // Transação 2: registros + auditoria + conclusão do job.
             ProcessamentoJobEntity concluido = tx.execute(status -> {
                 try {
                     reader.forEachLine(csvFile, delimiter, rowData -> {
                         counters[0]++;
                         EmpresaRegistro registro = EmpresaRegistro.fromRow(rowData);
                         if (registro == null) {
-                            return; // linha incompleta (paridade com legado)
+                            return;
                         }
                         if (!CnpjValidator.isValidoCompleto(registro.cnpj())) {
                             counters[2]++;
-                            return; // API usa critério rígido (formato + DV), como na Fase 3
+                            return;
                         }
                         String cnpjDigitos = CnpjValidator.apenasDigitos(registro.cnpj());
                         String motivoDuplicidade = null;
+                        // Dedupe no arquivo e no banco; o CNPJ é marcado como visto mesmo quando descartado.
                         if (vistosNoArquivo.contains(cnpjDigitos)) {
                             motivoDuplicidade = DuplicidadeLogEntity.MOTIVO_REPETIDO_NO_ARQUIVO;
                         } else if (registros.existsByCnpjForUpdate(cnpjDigitos)) {
@@ -185,11 +154,12 @@ public class IngestaoService {
                         vistosNoArquivo.add(cnpjDigitos);
                         if (motivoDuplicidade != null) {
                             counters[3]++;
+                            // Um único log por CNPJ, mesmo que ele se repita várias vezes.
                             if (logsJaGravados.add(cnpjDigitos)) {
                                 duplicidades.save(DuplicidadeLogEntity.de(
                                         jobId, cnpjDigitos, nomeArquivo, motivoDuplicidade));
                             }
-                            return; // dedupe PERSISTENTE: CNPJ já conhecido não entra de novo
+                            return;
                         }
                         Operadora operadora = OperadoraClassifier.classify(registro.telefonesRaw());
                         registros.save(EmpresaRegistro.of(registro.asColumns(), cnpjDigitos, operadora, uf,
@@ -198,7 +168,6 @@ public class IngestaoService {
                         counters[1]++;
                     });
                 } catch (IOException e) {
-                    // falha de leitura/parse do CSV -> desembalada no catch externo (contrato IOException)
                     throw new UncheckedIOException(e);
                 }
 
@@ -218,10 +187,10 @@ public class IngestaoService {
                     jobId, counters[0], counters[1], counters[3], counters[2], contagem);
             return concluido != null ? concluido : job;
         } catch (RuntimeException e) {
-            // Transação 3 (REQUIRES_NEW): o rollback da transação 2 não apaga o status FALHA.
+            // Transação separada: o job precisa ficar como FALHA mesmo com rollback dos registros.
             registrarFalha(jobId, counters[0], nomeArquivo, e);
             if (e instanceof UncheckedIOException uio && uio.getCause() != null) {
-                throw uio.getCause(); // mantém o contrato: IOException em falha de leitura/parse
+                throw uio.getCause();
             }
             throw e;
         }
@@ -243,7 +212,6 @@ public class IngestaoService {
         }
     }
 
-    /** Última visão agregada do banco para o dashboard (contagens reais). */
     public DashboardSnapshot dashboard() {
         List<Object[]> porOperadoraUf = registros.contagemPorOperadoraUf();
         return new DashboardSnapshot(
@@ -258,7 +226,6 @@ public class IngestaoService {
     public record OperadoraUf(String operadora, String uf, long quantidade) { }
     public record DashboardSnapshot(long totalRegistros, long totalJobs, List<OperadoraUf> itens) { }
 
-    /** Mesma lógica de extração de UF do motor CLI/core (paridade). */
     String extrairUf(String fileName) {
         String lowerCaseName = fileName.toLowerCase(Locale.ROOT);
         for (String uf : ufsPermitidas) {

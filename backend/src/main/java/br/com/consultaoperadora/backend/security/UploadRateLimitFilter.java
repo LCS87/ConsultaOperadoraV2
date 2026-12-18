@@ -15,14 +15,7 @@ import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * Rate limiting basico em memoria (janela deslizante de 60s) por usuario
- * autenticado para endpoints de upload/processamento. Excedeu -> HTTP 429.
- * Deve ser posicionado DEPOIS do AuthorizationFilter (so usuarios autorizados
- * chegam aqui; sem token continua retornando 401).
- */
 public class UploadRateLimitFilter extends OncePerRequestFilter {
-
     private static final long JANELA_MS = 60_000L;
 
     private final int limitePorMinuto;

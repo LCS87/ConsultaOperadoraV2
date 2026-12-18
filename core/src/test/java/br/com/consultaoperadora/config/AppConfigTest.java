@@ -4,11 +4,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/**
- * Smoke tests de configuração (preservados da Fase 0, agora em teste dedicado).
- */
 class AppConfigTest {
-
     @Test
     void configUsaDefaultsQuandoNadaDefinido() {
         System.clearProperty("app.input-folder");
@@ -25,7 +21,7 @@ class AppConfigTest {
         System.setProperty("app.input-folder", "/tmp/entrada-teste");
         try {
             AppConfig cfg = AppConfig.load();
-            // Paths.get normaliza separadores conforme o SO (no Windows: \tmp\entrada-teste)
+
             assertEquals(java.nio.file.Paths.get("/tmp/entrada-teste").toString(),
                     cfg.getInputFolder().toString());
         } finally {

@@ -11,12 +11,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * Testes do MotorClassificacaoService (Fase 3) — o motor sob demanda usado
- * pela API REST para classificar arquivos de upload sem tocar no pipeline CLI.
- */
 class MotorClassificacaoTest {
-
     private static final byte[] CSV_AL = ("""
             cnpj_completo;razao_social;endereco_completo;email;ano_abertura;telefones
             11222333000181;Alpha Telecom Ltda;Rua A, 100 - Centro;alpha@x.com;2010;82-33111200
@@ -35,11 +30,11 @@ class MotorClassificacaoTest {
 
         assertThat(r.uf()).isEqualTo("AL");
         assertThat(r.linhasLidas()).isEqualTo(4);
-        // API usa validação completa: 1 duplicado + 1 CNPJ com DV inválido descartados => 2 únicos
+
         assertThat(r.registrosUnicos()).isEqualTo(2);
         assertThat(r.contagemPorOperadora())
-                .containsEntry("FIXO", 1L)      // 82-33111200
-                .containsEntry("CLARO", 1L);    // 82-9111-1234 -> nono dígito -> 82991111234
+                .containsEntry("FIXO", 1L)
+                .containsEntry("CLARO", 1L);
         assertThat(r.detalhePorOperadora()).hasSize(2);
         assertThat(r.detalhePorOperadora().get("FIXO"))
                 .anySatisfy(col -> assertThat(col[1]).isEqualTo("Alpha Telecom Ltda"));
@@ -95,6 +90,6 @@ class MotorClassificacaoTest {
                 new MotorClassificacaoService(List.of("BA")).classificarArquivo(csv);
 
         assertThat(r.linhasLidas()).isEqualTo(2);
-        assertThat(r.registrosUnicos()).isEqualTo(1); // linha incompleta ignorada (paridade legado)
+        assertThat(r.registrosUnicos()).isEqualTo(1);
     }
 }

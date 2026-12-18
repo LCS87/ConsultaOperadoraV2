@@ -12,13 +12,8 @@ import org.springframework.stereotype.Service;
 import java.time.Duration;
 import java.time.Instant;
 
-/**
- * Emissao de access tokens JWT (HS256) com claims {@code sub}, {@code roles},
- * {@code nome}, {@code iss}, {@code iat} e {@code exp}.
- */
 @Service
 public class JwtService {
-
     public static final String ISSUER = "consulta-operadora-api";
 
     private final JwtEncoder encoder;

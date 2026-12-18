@@ -11,19 +11,7 @@ import org.slf4j.LoggerFactory;
 
 import java.util.Locale;
 
-/**
- * Classificação de operadora (Fase 1) — extraído de {@code Main.getOperadora},
- * {@code identifyCarrier} e {@code identifyCarrierFallback}.
- *
- * Estratégia idêntica ao legado:
- *  1. normaliza o telefone ({@link TelefoneNormalizer});
- *  2. consulta tipo + carrier via libphonenumber (+ mapa de carriers pt-BR);
- *  3. FIXO puro => FIXO; MOBILE / FIXED_LINE_OR_MOBILE => carrier mapeado;
- *  4. qualquer falha/valor desconhecido => fallback por dígito identificador
- *     (posição 5 do número E.164 de 13 dígitos) ou SEM_OPERADORA.
- */
 public final class OperadoraClassifier {
-
     private static final Logger log = LoggerFactory.getLogger(OperadoraClassifier.class);
 
     private OperadoraClassifier() {
@@ -33,10 +21,6 @@ public final class OperadoraClassifier {
         return Operadora.fromRaw(classifyRaw(telefonesRaw));
     }
 
-    /**
-     * Versão que devolve a String bruta do legado (útil para logs de diagnóstico e
-     * para paridade exata com {@code Main.getOperadora}).
-     */
     public static String classifyRaw(String telefonesRaw) {
         String fullNumber = TelefoneNormalizer.normalizeFirstPhoneNumber(telefonesRaw);
         if (fullNumber.isEmpty() || fullNumber.length() < 12) {
@@ -59,7 +43,6 @@ public final class OperadoraClassifier {
         } catch (NumberParseException e) {
             return Operadora.SEM_OPERADORA.name();
         } catch (Exception e) {
-            // Comportamento legado: erro inesperado no mapper cai no fallback de prefixo
             return identifyCarrierFallback(fullNumber);
         }
     }
@@ -82,12 +65,12 @@ public final class OperadoraClassifier {
         return identifyCarrierFallback(fullNumber);
     }
 
-    /** Fallback histórico por dígito identificador (posições do número de 13 dígitos). */
     public static String identifyCarrierFallback(String fullNumber) {
         if (fullNumber.length() < 12) {
             return Operadora.SEM_OPERADORA.name();
         }
         if (fullNumber.length() == 13) {
+            // Fallback legado: dígito identificador na posição 5 do E.164 (55 + DDD + número).
             String digitoIdentificador = fullNumber.substring(4, 5);
             return switch (digitoIdentificador) {
                 case "6", "7" -> Operadora.CLARO.name();

@@ -5,10 +5,6 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Resposta do endpoint de classificacao (Fase 3).
- * Espelha {@code MotorClassificacaoService.Resultado} em formato JSON amigavel.
- */
 @Schema(description = "Resultado da classificacao de um arquivo CSV")
 public record ClassificacaoResponse(
         @Schema(example = "al_ativos.csv") String fileName,

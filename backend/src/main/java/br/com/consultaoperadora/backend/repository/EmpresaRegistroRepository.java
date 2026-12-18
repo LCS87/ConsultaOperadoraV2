@@ -9,23 +9,8 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-/**
- * Repositório de registros classificados (Fase 4).
- * Busca paginada com filtros opcionais de operadora/UF — mesma semântica dos
- * arquivos "{UF} - {OPERADORA}.csv" gerados pelo CLI, agora consultável.
- *
- * Observação: {@code operadora} é mapeada como String (nome do enum) na
- * entidade do core, então os parâmetros de filtro são Strings já normalizadas.
- */
 public interface EmpresaRegistroRepository extends JpaRepository<EmpresaRegistro, Long> {
-
-    /**
-     * Pessimistic lock nas linhas existentes do CNPJ. Evita o padrão
-     * {@code select count(...) ... for update}, que o PostgreSQL rejeita
-     * (FOR UPDATE não é permitido com funções de agregação) e que não trava
-     * linha nenhuma. A unicidade em si continua garantida por
-     * {@code uk_empresa_cnpj}.
-     */
+    // Evita "count + FOR UPDATE" (inválido no PostgreSQL) e trava as linhas do CNPJ.
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select e.id from EmpresaRegistro e where e.cnpjDigitos = :cnpj")
     java.util.List<Long> lockIdsByCnpj(@Param("cnpj") String cnpj);

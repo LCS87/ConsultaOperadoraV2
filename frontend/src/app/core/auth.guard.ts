@@ -2,7 +2,6 @@ import { inject } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
 import { AuthService } from './auth.service';
 
-/** Exige sessao autenticada; caso contrario redireciona para /login. */
 export const authGuard: CanActivateFn = (_route, state) => {
   const auth = inject(AuthService);
   const router = inject(Router);
@@ -14,7 +13,6 @@ export const authGuard: CanActivateFn = (_route, state) => {
   });
 };
 
-/** Exige um papel especifico (ex.: ROLE_ADMIN); sem permissao volta ao dashboard. */
 export const papelGuard = (papel: string): CanActivateFn => () => {
   const auth = inject(AuthService);
   const router = inject(Router);

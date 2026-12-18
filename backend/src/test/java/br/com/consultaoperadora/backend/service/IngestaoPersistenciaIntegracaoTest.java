@@ -29,30 +29,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/**
- * Testes de integração da FASE 4 (Persistência JPA/Hibernate + Flyway).
- *
- * Cobrem exatamente o critério de aceite da fase:
- *   1. reprocessar o mesmo arquivo NÃO duplica CNPJs (dedupe vem do banco);
- *   2. todo descarte é auditado em duplicidade_log com o motivo correto;
- *   3. métricas do job (linhas, inseridos, duplicados, inválidos) são persistentes;
- *   4. endpoints /api/v1 (upload, registros, export, dashboard) operam sobre o banco.
- */
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @WithMockUser(username = "admin", roles = {"ADMIN", "USER"})
 class IngestaoPersistenciaIntegracaoTest {
-
-    /**
-     * CSV com 6 linhas de dados:
-     *  - ...0001-95 FIXO (82-3311-1200) — válida
-     *  - ...0001-81 VIVO móvel (82-99111-2200) — válida
-     *  - repetição exata da primeira linha -> DUPLICADO_INTERNO
-     *  - CNPJ com DV inválido -> descartado como inválido
-     *  - repetição exata da segunda linha -> DUPLICADO_INTERNO
-     *  - terceira empresa válida, telefone sem DDD reconhecível -> SEM_OPERADORA
-     */
     private static final String CSV_BASE = """
             cnpj_completo;razao_social;endereco_completo;email;ano_abertura;telefones
             12.345.678/0001-95;Alpha Ltda;Rua A;a@a.com;2010;82-3311-1200
@@ -81,7 +62,6 @@ class IngestaoPersistenciaIntegracaoTest {
     @Autowired
     private MockMvc mockMvc;
 
-    /** Isola cada teste: banco limpo antes de executar (independente da ordem). */
     @BeforeEach
     void limparBanco() {
         duplicidades.deleteAll();
@@ -109,10 +89,10 @@ class IngestaoPersistenciaIntegracaoTest {
 
         assertThat(job.getStatus().name()).isEqualTo("CONCLUIDO");
         assertThat(job.getLinhasLidas()).isEqualTo(6);
-        // válidos únicos por formato+DV: ...0001-95, ...0001-81, 99.888.777/0001-25 => 3
+
         assertThat(job.getRegistrosInseridos()).isEqualTo(3);
         assertThat(registros.count()).isEqualTo(baseRegistros + 3);
-        // 2 repetições internas no arquivo auditadas
+
         assertThat(duplicidades.count()).isEqualTo(baseLogs + 2);
         assertThat(duplicidades.findAll().stream()
                 .filter(l -> l.getJobId().equals(job.getId()))
@@ -131,9 +111,9 @@ class IngestaoPersistenciaIntegracaoTest {
         ProcessamentoJobEntity segundo = ingestao.processar(csv);
 
         assertThat(segundo.getStatus().name()).isEqualTo("CONCLUIDO");
-        assertThat(registros.count()).isEqualTo(aposPrimeiro); // NENHUM registro novo
+        assertThat(registros.count()).isEqualTo(aposPrimeiro);
         assertThat(segundo.getRegistrosInseridos()).isZero();
-        // os 3 únicos caem como JA_PERSISTIDO + 2 internos = 5 descartes
+
         assertThat(segundo.getDuplicadosDescartados()).isEqualTo(5);
         assertThat(duplicidades.findAll().stream()
                 .filter(l -> l.getJobId().equals(segundo.getId()))
@@ -164,10 +144,9 @@ class IngestaoPersistenciaIntegracaoTest {
                 .andExpect(jsonPath("$.uf").value("AL"))
                 .andExpect(jsonPath("$.status").value("CONCLUIDO"))
                 .andExpect(jsonPath("$.registrosInseridos").value(3))
-                // regressao: nunca expor o nome interno do arquivo temporario (up-<random>-...)
+
                 .andExpect(jsonPath("$.arquivo").value(nomeOriginal));
 
-        // GET /processamentos e /processamentos/{id} devolvem o mesmo nome de origem
         mockMvc.perform(get("/api/v1/processamentos"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].arquivo").value(nomeOriginal));
@@ -177,16 +156,13 @@ class IngestaoPersistenciaIntegracaoTest {
                 .andExpect(jsonPath("$.arquivo").value(nomeOriginal))
                 .andExpect(jsonPath("$.registrosInseridos").value(3));
 
-        // Consulta paginada filtrada por UF
         mockMvc.perform(get("/api/v1/registros").param("uf", "AL").param("size", "50"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalElementos").value(3));
 
-        // Busca por operadora inválida -> 400 com mensagem clara
         mockMvc.perform(get("/api/v1/registros").param("operadora", "FOOOPERADORA"))
                 .andExpect(status().isBadRequest());
 
-        // Dashboard reflete contagens reais do banco (regressao: cast String -> Operadora)
         mockMvc.perform(get("/api/v1/dashboard/resumo"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalRegistros").value(3))
@@ -195,8 +171,6 @@ class IngestaoPersistenciaIntegracaoTest {
                 .andExpect(jsonPath("$.itens[0].operadora").isString())
                 .andExpect(jsonPath("$.itens[0].uf").value("AL"));
 
-        // Export CSV direto do banco: header + linhas, UTF-8 com BOM
-        // (StreamingResponseBody e assincrono: precisa do asyncDispatch para o corpo ser escrito)
         var exportInicial = mockMvc.perform(get("/api/v1/registros/export").param("uf", "AL"))
                 .andExpect(request().asyncStarted())
                 .andReturn();
@@ -205,14 +179,13 @@ class IngestaoPersistenciaIntegracaoTest {
                 .andReturn();
         String corpo = new String(exportResult.getResponse().getContentAsByteArray(),
                 StandardCharsets.UTF_8);
-        assertThat(corpo).startsWith("\uFEFF"); // BOM
+        assertThat(corpo).startsWith("\uFEFF");
         assertThat(corpo).contains("cnpj_completo,razao_social");
         assertThat(corpo.lines().count()).isGreaterThanOrEqualTo(2);
     }
 
     @Test
     void falhaDeLeituraMarcaJobComoFalhaEReverteRegistrosParciais() throws Exception {
-        // primeira linha valida (seria inserida) + segunda linha com aspas nao fechadas (IOException)
         String csvQuebrado = """
                 cnpj_completo;razao_social;endereco_completo;email;ano_abertura;telefones
                 12.345.678/0001-95;Alpha Ltda;Rua A;a@a.com;2010;82-3311-1200
@@ -223,9 +196,8 @@ class IngestaoPersistenciaIntegracaoTest {
         assertThatThrownBy(() -> ingestao.processar(csv))
                 .isInstanceOf(IOException.class);
 
-        // nenhum registro parcial pode ter sido commitado
         assertThat(registros.count()).isZero();
-        // o job da falha sobreviveu ao rollback, com status FALHA e mensagem
+
         assertThat(jobs.count()).isEqualTo(1);
         ProcessamentoJobEntity job = jobs.findAll().get(0);
         assertThat(job.getStatus().name()).isEqualTo("FALHA");

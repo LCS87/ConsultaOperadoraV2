@@ -15,15 +15,11 @@ import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
-/**
- * POST /api/classificacao — upload de CSV e classificacao on demand (Fase 3).
- */
 @RestController
 @RequestMapping("/api")
 @Tag(name = "Classificacao", description = "Classifica um arquivo CSV de export por operadora")
 @PreAuthorize("hasRole('ADMIN')")
 public class ClassificacaoController {
-
     private final UploadProcessingService uploadService;
 
     public ClassificacaoController(UploadProcessingService uploadService) {

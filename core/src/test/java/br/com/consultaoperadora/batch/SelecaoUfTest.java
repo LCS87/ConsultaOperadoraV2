@@ -7,11 +7,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/**
- * Testes de seleção/extração de UF (preservados da Fase 0, agora no serviço de batch).
- */
 class SelecaoUfTest {
-
     @Test
     void isMatchingCsvReconhecePadroesDeNome() {
         AppConfig cfg = AppConfig.load();
@@ -39,7 +35,7 @@ class SelecaoUfTest {
 
     @Test
     void extraiUfDePrefixoESufixo() {
-        AppConfig cfg = AppConfig.load(); // inclui AL..SE
+        AppConfig cfg = AppConfig.load();
         ProcessamentoBatchService svc = new ProcessamentoBatchService(cfg, new MetricasProcessamento());
         assertEquals("AL", svc.extractStateFromFileName("al_ativos.csv"));
         assertEquals("PE", svc.extractStateFromFileName("exportacao_pe.csv"));

@@ -12,10 +12,8 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
 
-/** Resposta JSON uniforme para usuario autenticado sem permissao (HTTP 403). */
 @Component
 public class RestAccessDeniedHandler implements AccessDeniedHandler {
-
     private final ObjectMapper objectMapper;
 
     public RestAccessDeniedHandler(ObjectMapper objectMapper) {

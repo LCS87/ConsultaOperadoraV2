@@ -10,13 +10,7 @@ import java.nio.file.Path;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * Fase 2 — ramos de erro do orquestrador: falha de detecção de delimitador e
- * falha na preparação da pasta de saída, ambos medindo as métricas corretamente
- * sem derrubar o run. (Arquivos reais em @TempDir — determinístico.)
- */
 class ProcessamentoRamosDeFalhaTest {
-
     @TempDir
     Path tmp;
 
@@ -34,7 +28,7 @@ class ProcessamentoRamosDeFalhaTest {
     @Test
     void arquivoVazioSemLinhaDeCabecalhoMarcaFalhaEExitCodeUm() throws IOException {
         Path input = Files.createDirectories(tmp.resolve("in"));
-        Files.createFile(input.resolve("al_ativos.csv")); // 0 bytes -> detect lança IOException
+        Files.createFile(input.resolve("al_ativos.csv"));
         Path output = tmp.resolve("out");
 
         AppConfig cfg = configPara(input, output);
@@ -58,7 +52,7 @@ class ProcessamentoRamosDeFalhaTest {
         AppConfig cfg = configPara(input, output);
         try {
             MetricasProcessamento metricas = new MetricasProcessamento();
-            // listFiles retorna null -> comportamento legado: warn + 0, sem exceção
+
             int exitCode = new ProcessamentoBatchService(cfg, metricas).run(input.toFile());
             assertThat(exitCode).isZero();
             assertThat(metricas.getCsvFilesGerados()).isZero();
@@ -69,7 +63,6 @@ class ProcessamentoRamosDeFalhaTest {
 
     @Test
     void pastaDeSaidaOcupadaPorArquivoRetornaUm() throws IOException {
-        // Cria um ARQUIVO no caminho que deveria ser a pasta de saída -> createDirectories falha
         Path blockedOutput = tmp.resolve("bloqueado");
         Files.writeString(blockedOutput, "sou arquivo, nao pasta");
         Path input = Files.createDirectories(tmp.resolve("in2"));
@@ -79,7 +72,7 @@ class ProcessamentoRamosDeFalhaTest {
         try {
             MetricasProcessamento metricas = new MetricasProcessamento();
             int exitCode = new ProcessamentoBatchService(cfg, metricas).run(input.toFile());
-            assertThat(exitCode).isEqualTo(1); // nao conseguiu preparar a pasta de saida
+            assertThat(exitCode).isEqualTo(1);
         } finally {
             clearProps();
         }
@@ -94,7 +87,7 @@ class ProcessamentoRamosDeFalhaTest {
                 """;
         Files.writeString(input.resolve("al_ativos.csv"), csv);
         Files.writeString(input.resolve("ba_ativos.csv"), csv.replace("82-", "71-"));
-        Files.writeString(input.resolve("sp_ativos.csv"), csv); // UF nao permitida: ignorado
+        Files.writeString(input.resolve("sp_ativos.csv"), csv);
 
         Path output = tmp.resolve("out");
         AppConfig cfg = configPara(input, output);

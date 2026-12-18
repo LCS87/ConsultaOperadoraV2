@@ -12,12 +12,8 @@ import org.springframework.context.annotation.Configuration;
 
 import java.util.List;
 
-/**
- * Wiring Spring do motor de classificacao (POJO do core) e metadados OpenAPI.
- */
 @Configuration
 public class CoreConfig {
-
     @Bean
     public MotorClassificacaoService motorClassificacaoService(
             @Value("${app.ufs-permitidas:AL,BA,CE,MA,PB,PE,PI,RN,SE}") String ufsCsv) {

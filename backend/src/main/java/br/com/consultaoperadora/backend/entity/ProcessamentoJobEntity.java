@@ -16,14 +16,9 @@ import jakarta.persistence.Table;
 import java.time.Duration;
 import java.time.Instant;
 
-/**
- * Job de processamento (Fase 4): acompanha o ciclo de vida da ingestão de um
- * arquivo e acumula métricas (linhas lidas, inseridos, duplicados descartados).
- */
 @Entity
 @Table(name = "processamento_job")
 public class ProcessamentoJobEntity {
-
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -49,7 +44,7 @@ public class ProcessamentoJobEntity {
     private int cnpjInvalidosDescartados;
 
     @Column(name = "por_operadora", length = 1000)
-    private String porOperadora; // resumo legível: "CLARO=12; FIXO=3"
+    private String porOperadora;
 
     @Column(name = "iniciado_em")
     private Instant iniciadoEm;
@@ -67,7 +62,6 @@ public class ProcessamentoJobEntity {
         }
     }
 
-    /** Tempo total do job, ou null se ainda não terminou. */
     public Duration duracao() {
         if (iniciadoEm == null || finalizadoEm == null) {
             return null;

@@ -10,16 +10,9 @@ import jakarta.persistence.Table;
 
 import java.time.Instant;
 
-/**
- * Metadados de um CSV recebido via upload (Fase 4 — Persistência).
- *
- * Guarda inclusive o que o motor "descobre" em runtime (encoding assumido e
- * delimitador detectado), permitindo auditoria de como cada arquivo foi lido.
- */
 @Entity
 @Table(name = "arquivo_origem")
 public class ArquivoOrigemEntity {
-
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;

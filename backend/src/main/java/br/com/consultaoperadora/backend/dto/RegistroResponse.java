@@ -2,10 +2,6 @@ package br.com.consultaoperadora.backend.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 
-/**
- * Linha de registro para consulta paginada (GET /api/v1/registros).
- * Espelha as 6 colunas do export legado + campos derivados da classificação.
- */
 @Schema(description = "Registro classificado persistido")
 public record RegistroResponse(
         Long id,

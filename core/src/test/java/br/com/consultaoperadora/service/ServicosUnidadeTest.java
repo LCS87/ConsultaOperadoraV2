@@ -5,35 +5,25 @@ import br.com.consultaoperadora.model.Operadora;
 import br.com.consultaoperadora.batch.MetricasProcessamento;
 import org.junit.jupiter.api.Test;
 
-
 import static org.junit.jupiter.api.Assertions.*;
 
-/**
- * Unit tests dos novos serviços da Fase 1 (unidades pequenas, sem dependência de disco).
- */
 class ServicosUnidadeTest {
-
-    // ---------- CnpjValidator ----------
-
     @Test
     void validaFormatoDezQuatroDigitos() {
         assertTrue(CnpjValidator.isFormatoValido("12345678000199"));
-        assertFalse(CnpjValidator.isFormatoValido("1234567800019"));   // 13 dígitos
-        assertFalse(CnpjValidator.isFormatoValido("1234567800019a"));  // não numérico
+        assertFalse(CnpjValidator.isFormatoValido("1234567800019"));
+        assertFalse(CnpjValidator.isFormatoValido("1234567800019a"));
         assertFalse(CnpjValidator.isFormatoValido(""));
         assertFalse(CnpjValidator.isFormatoValido(null));
     }
 
     @Test
     void digitosVerificadoresModulo11() {
-        // CNPJ real conhecido: 11.222.333/0001-81
         assertTrue(CnpjValidator.digitosVerificadoresValidos("11222333000181"));
         assertTrue(CnpjValidator.digitosVerificadoresValidos("11.222.333/0001-81"));
-        assertFalse(CnpjValidator.digitosVerificadoresValidos("11222333000180")); // DV errado
-        assertFalse(CnpjValidator.digitosVerificadoresValidos("00000000000000")); // repetido
+        assertFalse(CnpjValidator.digitosVerificadoresValidos("11222333000180"));
+        assertFalse(CnpjValidator.digitosVerificadoresValidos("00000000000000"));
     }
-
-    // ---------- Operadora enum ----------
 
     @Test
     void fromRawMapeiaDesconhecidosParaSemOperadora() {
@@ -43,8 +33,6 @@ class ServicosUnidadeTest {
         assertEquals(Operadora.SEM_OPERADORA, Operadora.fromRaw(null));
         assertEquals("SEM_OPERADORA", Operadora.SEM_OPERADORA.fileNameToken());
     }
-
-    // ---------- EmpresaRegistro ----------
 
     @Test
     void linhaIncompletaViraNull() {
@@ -71,8 +59,6 @@ class ServicosUnidadeTest {
         assertArrayEquals(esperado, r.asColumns());
     }
 
-    // ---------- CsvDelimiterDetector ----------
-
     @Test
     void escolhePontoEVirgulaQuandoDaMaisColunas() throws Exception {
         char d = CsvDelimiterDetector.detectFromHeader("a;b;c;d;e;f", "teste.csv");
@@ -91,8 +77,6 @@ class ServicosUnidadeTest {
                 () -> CsvDelimiterDetector.detectFromHeader(null, "vazio.csv"));
     }
 
-    // ---------- DeduplicationService ----------
-
     @Test
     void dedupAceitaPrimeiroERechaçaDuplicado() {
         DeduplicationService dedup = new DeduplicationService();
@@ -100,8 +84,6 @@ class ServicosUnidadeTest {
         assertFalse(dedup.registerIfNew("12345678000199"));
         assertEquals(1, dedup.uniqueCount());
     }
-
-    // ---------- MetricasProcessamento ----------
 
     @Test
     void contadoresAcumulam() {

@@ -9,10 +9,8 @@ import org.springframework.data.repository.query.Param;
 import java.util.Optional;
 
 public interface RefreshTokenRepository extends JpaRepository<RefreshTokenEntity, Long> {
-
     Optional<RefreshTokenEntity> findByToken(String token);
 
-    /** Revoga todos os refresh tokens ativos de um usuario (ex.: troca de senha / bloqueio). */
     @Modifying
     @Query("update RefreshTokenEntity r set r.revogado = true where r.userId = :userId and r.revogado = false")
     int revogarTodosDoUsuario(@Param("userId") Long userId);

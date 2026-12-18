@@ -16,16 +16,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/**
- * Fase 5 — Rate limiting basico de uploads por usuario (HTTP 429).
- * Contexto proprio com limite baixo (2/min) para o teste ser rapido e deterministico.
- */
 @SpringBootTest(properties = "app.security.upload-rate-limit-per-minute=2")
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @WithMockUser(username = "rate-limit-admin", roles = {"ADMIN", "USER"})
 class UploadRateLimitIntegracaoTest {
-
     private static final String CSV_OK = """
             cnpj_completo;razao_social;endereco_completo;email;ano_abertura;telefones
             12.345.678/0001-95;Alpha Ltda;Rua A;a@a.com;2010;82-3311-1200

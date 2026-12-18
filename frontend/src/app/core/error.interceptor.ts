@@ -4,7 +4,6 @@ import { catchError, throwError } from 'rxjs';
 import { mensagemErroHttp } from './format';
 import { NotificationService } from './notification.service';
 
-/** Exibe toast com a mensagem do backend para falhas nao tratadas como 401. */
 export const errorInterceptor: HttpInterceptorFn = (req, next) => {
   const notificacoes = inject(NotificationService);
   return next(req).pipe(

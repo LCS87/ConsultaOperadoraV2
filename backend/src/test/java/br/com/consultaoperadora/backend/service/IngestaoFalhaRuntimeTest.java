@@ -21,15 +21,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
 
-/**
- * Regressão do rollback: uma RuntimeException no meio da ingestão precisa
- * reverter os registros parciais MAS manter o job com status FALHA (gravado em
- * transação REQUIRES_NEW). Antes, o @Transactional revertia também o FALHA.
- */
 @SpringBootTest
 @ActiveProfiles("test")
 class IngestaoFalhaRuntimeTest {
-
     private static final String CSV_OK = """
             cnpj_completo;razao_social;endereco_completo;email;ano_abertura;telefones
             12.345.678/0001-95;Alpha Ltda;Rua A;a@a.com;2010;82-3311-1200
@@ -75,7 +69,7 @@ class IngestaoFalhaRuntimeTest {
         assertThat(job.getMensagemErro()).contains("falha simulada");
         assertThat(job.getFinalizadoEm()).isNotNull();
         assertThat(job.getRegistrosInseridos()).isZero();
-        // job de falha continua vinculado ao arquivo de origem
+
         assertThat(job.getArquivo().getId()).isNotNull();
         assertThat(arquivos.findAll().get(0).getNomeArquivo()).isEqualTo(csv.getFileName().toString());
     }

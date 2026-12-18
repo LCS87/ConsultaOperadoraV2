@@ -41,21 +41,10 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
 
-/**
- * Fase 5 — Spring Security:
- *  - API stateless com JWT Bearer (HS256, chave simetrica configuravel);
- *  - /api/v1/auth/** e documentacao OpenAPI/Swagger liberados;
- *  - demais endpoints autenticados, com autorizacao fina via @PreAuthorize
- *    nos controllers (ROLE_ADMIN para upload/processamento; ROLE_USER para consulta/export);
- *  - CORS restrito as origens configuradas (frontend Angular);
- *  - rate limiting basico de uploads por usuario (UploadRateLimitFilter);
- *  - respostas 401/403 uniformes em JSON (entry point / access denied handler).
- */
 @Configuration
 @EnableWebSecurity
 @EnableMethodSecurity
 public class SecurityConfig {
-
     private final AppUserDetailsService userDetailsService;
     private final AuthenticationEntryPoint authenticationEntryPoint;
     private final AccessDeniedHandler accessDeniedHandler;
@@ -82,7 +71,7 @@ public class SecurityConfig {
         return new BCryptPasswordEncoder();
     }
 
-    /** HS256 exige chave de pelo menos 256 bits (32 bytes). */
+    // HS256 exige chave de pelo menos 256 bits (32 bytes).
     @Bean
     public SecretKey jwtSecretKey() {
         byte[] bytes = jwtSecret.getBytes(StandardCharsets.UTF_8);
@@ -138,7 +127,8 @@ public class SecurityConfig {
                 .exceptionHandling(ex -> ex
                         .authenticationEntryPoint(authenticationEntryPoint)
                         .accessDeniedHandler(accessDeniedHandler))
-                // Rate limit roda depois da autorizacao (401/403 tem prioridade) e antes do controller.
+
+                // Rate limit depois da autorização (401/403 têm prioridade) e antes do controller.
                 .addFilterAfter(new UploadRateLimitFilter(uploadRateLimitPerMinute), AuthorizationFilter.class);
         return http.build();
     }

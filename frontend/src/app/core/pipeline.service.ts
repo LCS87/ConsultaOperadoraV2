@@ -12,7 +12,6 @@ import {
 export class PipelineService {
   private readonly http = inject(HttpClient);
 
-  /** Upload com eventos de progresso (HttpEventType.UploadProgress / Response). */
   uploadComProgresso(file: File): Observable<HttpEvent<JobResponse>> {
     const form = new FormData();
     form.append('file', file);

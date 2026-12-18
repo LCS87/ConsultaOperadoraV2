@@ -8,17 +8,8 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Properties;
 
-/**
- * Configuração externa da aplicação (Fase 0 do plano de melhoria).
- *
- * Precedência: variável de ambiente > system property (-Dapp.chave=valor) > consulta-operadora.properties.
- * Substitui os caminhos hardcoded em Windows que existiam no Main.java legado.
- *
- * O nome do arquivo evita colisão com o application.properties do backend
- * (ambos ficariam na raiz do classpath no JAR executável do Spring Boot).
- */
 public final class AppConfig {
-
+    // Nome distinto de application.properties para não colidir no classpath do fat JAR.
     private static final String DEFAULT_PROPERTIES_FILE = "consulta-operadora.properties";
 
     private final Path inputFolder;
@@ -64,10 +55,6 @@ public final class AppConfig {
         return new AppConfig(Paths.get(input), Paths.get(output), pool, ufs);
     }
 
-    /**
-     * Cria uma cópia com pastas substituídas (Fase 3 — backend). Usado pelos jobs
-     * HTTP para isolar upload/resultado por execução sem tocar no config global.
-     */
     public AppConfig withFolders(Path newInputFolder, Path newOutputFolder) {
         return new AppConfig(newInputFolder, newOutputFolder, threadPoolSize, ufsPermitidas);
     }
@@ -86,9 +73,6 @@ public final class AppConfig {
     }
 
     private static String resolve(String key, String defaultValue, Properties fileProps) {
-        // Precedência: -Dpropriedade > variável de ambiente > consulta-operadora.properties > default.
-        // Propriedades de sistema vêm primeiro para permitir overrides pontuais por CLI
-        // (inclusive em JARs com Main-Class definida, onde JAVA_TOOL_OPTIONS pode atrasar).
         String value = System.getProperty(key);
         if (value == null || value.isBlank()) {
             String envKey = key.toUpperCase().replace('-', '_').replace('.', '_');

@@ -4,9 +4,6 @@ import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.time.Instant;
 
-/**
- * Resumo de um job de processamento (GET /api/v1/processamentos/{id}).
- */
 @Schema(description = "Status e métricas acumuladas de um job")
 public record JobResponse(
         Long id,

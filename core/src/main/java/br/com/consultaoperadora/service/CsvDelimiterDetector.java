@@ -11,12 +11,7 @@ import java.io.InputStreamReader;
 import java.nio.charset.Charset;
 import java.util.regex.Pattern;
 
-/**
- * Detecção de delimitador de CSV (Fase 1) — extraído de {@code Main.detectDelimiter}.
- * Analisa a linha de cabeçalho e escolhe o candidato com mais colunas.
- */
 public final class CsvDelimiterDetector {
-
     private static final Logger log = LoggerFactory.getLogger(CsvDelimiterDetector.class);
 
     static final char[] COMMON_DELIMITERS = {',', ';', '\t'};
@@ -34,7 +29,6 @@ public final class CsvDelimiterDetector {
         return detectFromHeader(headerLine, csvFile.getName());
     }
 
-    /** Visível para testes unitários sem precisar de arquivo em disco. */
     static char detectFromHeader(String headerLine, String fileNameForLog) throws IOException {
         if (headerLine == null) {
             throw new IOException("Arquivo vazio ou falha na leitura da primeira linha.");

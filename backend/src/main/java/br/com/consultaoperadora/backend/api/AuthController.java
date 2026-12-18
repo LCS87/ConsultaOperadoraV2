@@ -20,12 +20,10 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.Map;
 
-/** Endpoints publicos de autenticacao JWT (Fase 5 - Security). */
 @RestController
 @RequestMapping("/api/v1/auth")
 @Tag(name = "Autenticacao", description = "Login, refresh, logout e usuario atual (JWT Bearer)")
 public class AuthController {
-
     private final AuthService authService;
 
     public AuthController(AuthService authService) {

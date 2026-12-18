@@ -23,15 +23,10 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/**
- * Fase 5 — Security: testes de integracao reais (sem @WithMockUser) cobrindo
- * JWT Bearer, login/refresh/logout, papeis ADMIN x USER e endpoints publicos.
- */
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 class SecurityIntegracaoTest {
-
     private static final String CSV_OK = """
             cnpj_completo;razao_social;endereco_completo;email;ano_abertura;telefones
             12.345.678/0001-95;Alpha Ltda;Rua A;a@a.com;2010;82-3311-1200
@@ -184,7 +179,6 @@ class SecurityIntegracaoTest {
         assertThat(refreshNovo).isNotBlank().isNotEqualTo(refreshAntigo);
         assertThat(renovado.get("accessToken").asText()).isNotBlank();
 
-        // rotacao: o refresh antigo nao pode ser reutilizado
         mockMvc.perform(post("/api/v1/auth/refresh")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of(
@@ -192,7 +186,6 @@ class SecurityIntegracaoTest {
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.status").value(401));
 
-        // logout revoga o refresh atual
         mockMvc.perform(post("/api/v1/auth/logout")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of(
