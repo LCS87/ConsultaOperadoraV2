@@ -1,0 +1,38 @@
+.arquivo-nome {
+  display: inline;
+  font-size: 0.86rem;
+  overflow-wrap: anywhere;
+}
+.uf {
+  display: inline-block;
+  margin-left: 0.35rem;
+  padding: 0.05rem 0.4rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+}
+
+.linha-detalhe td {
+  background: var(--surface-2);
+  padding: 0.9rem 1rem;
+}
+.detalhe-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 0.4rem;
+}
+.detalhe-grid > div {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+}
+.detalhe-grid strong {
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+.detalhe-erro {
+  margin-top: 0.6rem;
+  overflow-wrap: anywhere;
+}

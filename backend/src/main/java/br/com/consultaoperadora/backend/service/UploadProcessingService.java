@@ -11,6 +11,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.Locale;
+import java.util.function.BiFunction;
 
 /**
  * Camada de aplicacao da API: recebe uploads, materializa em disco temporario
@@ -32,9 +33,9 @@ public class UploadProcessingService {
     public MotorClassificacaoService.Resultado processarUpload(MultipartFile file) throws IOException {
         // classificarArquivo lanca IOException (verificado) — aqui o lambda precisa propagar
         // atraves de UncheckedIOException, que e desembalado no catch do pipeline comum.
-        return comMultipartFileMaterializado(file, destino -> {
+        return comMultipartFileMaterializado(file, (destino, nomeNormalizado) -> {
             try {
-                return motor.classificarArquivo(destino);
+                return motor.classificarArquivo(destino, nomeNormalizado);
             } catch (IOException e) {
                 throw new UncheckedIOException(e);
             }
@@ -45,16 +46,20 @@ public class UploadProcessingService {
      * Ingestão com persistência (Fase 4): mesmo materialize/dele do upload,
      * mas delega a um consumidor (ex.: {@link IngestaoService#processar}) que
      * grava job + registros no banco em vez de só classificar em memória.
+     *
+     * O consumidor recebe o arquivo temporário e o nome normalizado do upload
+     * (ex.: "al_ativos.csv"), que é o nome registrado no job/auditoria — nunca
+     * o nome interno "up-<random>-...".
      */
     public <T> T processarComPersistencia(MultipartFile file,
-                                          java.util.function.Function<java.io.File, T> consumidor) throws IOException {
+                                          BiFunction<java.io.File, String, T> consumidor) throws IOException {
         return comMultipartFileMaterializado(file,
-                destino -> consumidor.apply(destino.toFile()));
+                (destino, nomeNormalizado) -> consumidor.apply(destino.toFile(), nomeNormalizado));
     }
 
     /** Pipeline comum: valida, sanitiza, materializa em disco temporário e limpa ao final. */
     private <T> T comMultipartFileMaterializado(MultipartFile file,
-                                                java.util.function.Function<Path, T> acao) throws IOException {
+                                                BiFunction<Path, String, T> acao) throws IOException {
         if (file == null || file.isEmpty()) {
             throw new IllegalArgumentException("Arquivo vazio ou ausente no multipart 'file'.");
         }
@@ -69,7 +74,7 @@ public class UploadProcessingService {
             Files.copy(in, destino, StandardCopyOption.REPLACE_EXISTING);
         }
         try {
-            return acao.apply(destino);
+            return acao.apply(destino, nomeParaMotor);
         } finally {
             Files.deleteIfExists(destino);
         }

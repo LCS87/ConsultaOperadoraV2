@@ -17,6 +17,15 @@ import java.io.File;
  */
 public class Main {
 
+    static {
+        // No CLI usamos logback-cli.xml (console + arquivo). O nome difere de
+        // logback.xml para não sobrescrever a configuração de log do backend
+        // Spring Boot quando o core é empacotado dentro dele.
+        if (System.getProperty("logback.configurationFile") == null) {
+            System.setProperty("logback.configurationFile", "logback-cli.xml");
+        }
+    }
+
     private static final Logger log = LoggerFactory.getLogger(Main.class);
 
     public static void main(String[] args) {
@@ -83,7 +92,7 @@ public class Main {
         System.out.println("""
                 Uso: java -jar consulta-operadora.jar [INPUT_FOLDER] [OUTPUT_FOLDER]
 
-                Configuração (precedência: variável de ambiente > -Dpropriedade > application.properties):
+                Configuração (precedência: -Dpropriedade > variável de ambiente > consulta-operadora.properties):
                   app.input-folder       Pasta com os CSVs de entrada   (var: APP_INPUT_FOLDER)
                   app.output-folder      Pasta de saída dos resultados  (var: APP_OUTPUT_FOLDER)
                   app.thread-pool-size   Threads paralelas (default 6)  (var: APP_THREAD_POOL_SIZE)

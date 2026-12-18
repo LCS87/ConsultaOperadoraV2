@@ -1,0 +1,84 @@
+<div class="login-page">
+  <section class="hero">
+    <div class="hero-brand">
+      <span class="brand-mark">CO</span>
+      <span>ConsultaOperadoraV2</span>
+    </div>
+    <h1>Classificacao de operadoras por CNPJ, sem planilha e sem terminal.</h1>
+    <p class="hero-sub">
+      Envie os CSVs de export, acompanhe o processamento e baixe os resultados
+      classificados por CLARO, VIVO, TIM, OI, FIXO ou SEM_OPERADORA.
+    </p>
+    <ul class="hero-list">
+      <li>Deduplicacao persistente entre execucoes</li>
+      <li>Consulta paginada e exportacao em CSV</li>
+      <li>Dashboard com contagens reais por operadora e UF</li>
+    </ul>
+  </section>
+
+  <section class="form-side">
+    <div class="login-card">
+      <h2>Entrar no painel</h2>
+      <p class="muted">Use suas credenciais para acessar a API.</p>
+
+      @if (sessaoExpirada()) {
+        <div class="alert alert-info" role="status">
+          Sua sessao expirou. Entre novamente para continuar.
+        </div>
+      }
+      @if (erro()) {
+        <div class="alert alert-erro" role="alert">{{ erro() }}</div>
+      }
+
+      <form [formGroup]="form" (ngSubmit)="enviar()" novalidate>
+        <div class="field">
+          <label for="username">Usuario</label>
+          <input
+            id="username"
+            type="text"
+            formControlName="username"
+            autocomplete="username"
+            placeholder="ex.: admin"
+          />
+          @if (form.controls.username.touched && form.controls.username.invalid) {
+            <small class="campo-erro">Informe o usuario.</small>
+          }
+        </div>
+
+        <div class="field">
+          <label for="password">Senha</label>
+          <input
+            id="password"
+            type="password"
+            formControlName="password"
+            autocomplete="current-password"
+            placeholder="Sua senha"
+          />
+          @if (form.controls.password.touched && form.controls.password.invalid) {
+            <small class="campo-erro">Informe a senha.</small>
+          }
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-block" [disabled]="enviando()">
+          @if (enviando()) {
+            <span class="spinner"></span> Entrando...
+          } @else {
+            Entrar
+          }
+        </button>
+      </form>
+
+      <div class="demo-box">
+        <span class="muted small">Acesso de demonstracao (seed de desenvolvimento):</span>
+        <div class="demo-buttons">
+          <button type="button" class="btn btn-outline btn-sm" (click)="preencher('admin', 'admin123')">
+            admin / admin123
+          </button>
+          <button type="button" class="btn btn-outline btn-sm" (click)="preencher('user', 'user123')">
+            user / user123
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>

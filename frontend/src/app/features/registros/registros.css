@@ -1,0 +1,52 @@
+.filtros {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.85rem;
+  margin-bottom: 0.9rem;
+}
+.filtros .field {
+  flex: 1 1 180px;
+  min-width: 150px;
+}
+.filtros .field-tamanho {
+  flex: 0 1 130px;
+}
+.filtros-acoes {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.resumo-lista {
+  margin: 0 0 0.6rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.table-wrap.carregando {
+  opacity: 0.6;
+  transition: opacity 0.15s ease;
+}
+
+.quebra {
+  overflow-wrap: anywhere;
+  min-width: 110px;
+  max-width: 260px;
+}
+.ano {
+  display: block;
+}
+.normalizado {
+  display: block;
+  margin-top: 0.15rem;
+}
+
+.paginacao {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}

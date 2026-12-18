@@ -276,8 +276,10 @@ ConsultaOperadoraV2/
 | 1 — Refatoração do núcleo | ✅ **CONCLUÍDA** | commit `6f6bb1d`: serviços de responsabilidade única, 28 testes, paridade byte-idêntica |
 | 2 — Suíte de testes | ✅ **CONCLUÍDA** | commit `cdb9d89`: 133 testes verdes, JaCoCo gate LINE ≥80% (real: 83,1%) |
 | 3 — API REST Spring Boot | ✅ **CONCLUÍDA** | multi-módulo Maven (`core` + `backend`), motor sob demanda, OpenAPI/Swagger, testes de integração MockMvc |
-| 4 — Persistência JPA/Hibernate | 🔄 **EM ANDAMENTO (05/11/2026)** | entities + Flyway + dedupe persistente + endpoints `/api/v1` (ver §8.4) |
-| 5 a 7 | 📅 Pendentes | — |
+| 4 — Persistência JPA/Hibernate | ✅ **CONCLUÍDA (18/12/2026)** | entities + Flyway + dedupe persistente + endpoints `/api/v1` + transações/rollback/lock corrigidos (ver §8.4 e §8.5) |
+| 5 — Spring Security | ✅ **CONCLUÍDA (18/12/2026)** | JWT HS256 + refresh com rotação/revogação, BCrypt, `@PreAuthorize` ADMIN/USER, CORS, rate limit no upload, seed Flyway (ver §8.6) |
+| 6 — Frontend Angular | ✅ **CONCLUÍDA (18/12/2026)** | painel Angular 22 (standalone + signals + CSS próprio), login/JWT/refresh, dashboard, upload, processamentos e registros/export (ver §8.7) |
+| 7 — Docs, observabilidade e entrega | 📅 Próxima | Actuator/Micrometer, Docker Compose, CI e deploy do `dist/frontend/browser` |
 
 **Entregas da Fase 0:**
 - `pom.xml` válido recriado (Java 17, OpenCSV 5.9, libphonenumber + carrier, SLF4J/Logback, JUnit 5, shade p/ JAR executável);
@@ -304,6 +306,44 @@ ConsultaOperadoraV2/
 - Bug de paridade encontrado e corrigido: token `SEM OPERADORA` unificado para `SEM_OPERADORA` no enum;
 - Paridade byte-idêntica revalidada nesta fase: `java -jar` sobre `data/export/al_ativos.csv` produz os mesmos 3 CSVs da baseline da Fase 0/1 (`cmp` sem diferenças).
 
+## 8.5 Conclusão da Fase 4 (Persistência JPA/Hibernate + Flyway)
+
+- Entidades/repositórios Spring Data: `ArquivoOrigem`, `ProcessamentoJob`, `EmpresaRegistro` (CNPJ UNIQUE), `DuplicidadeLog`; migração `V1__init.sql`; H2 em arquivo (dev) e PostgreSQL (profile `postgres`); Hibernate apenas valida o schema (`ddl-auto=validate`).
+- Endpoints `/api/v1`: upload/ingestão (`POST /api/v1/arquivos/upload`), processamentos, registros paginados, export CSV (streaming, UTF-8 com BOM) e dashboard com contagens reais do banco.
+- Correções entregues na revisão da fase:
+  - `IngestaoService` com transações explícitas (`TransactionTemplate`): TX1 commita arquivo + job `EM_EXECUCAO`; TX2 insere registros e conclui o job; falha marca `FALHA` em `REQUIRES_NEW` (sobrevive ao rollback dos registros parciais);
+  - lock pessimista corrigido (`select e.id ... for update` em vez de `select count(...) > 0 ... for update`);
+  - nome do arquivo no job/auditoria usa o nome normalizado do upload (nunca o temporário `up-<random>-...`);
+  - `@EntityGraph(attributePaths = "arquivo")` nos repositórios de job (evita `LazyInitializationException` com `open-in-view=false`);
+  - `application.properties` com o profile `postgres` em documento separado (`#---` seguido imediatamente de `spring.config.activate.on-profile=postgres`), URL H2 `AUTO_SERVER=TRUE` sem flag incompatível;
+  - profile `test` (`application-test.properties`) com H2 em memória `${random.uuid}` e limpeza por teste;
+  - recursos do `core` renomeados (`consulta-operadora.properties` e `logback-cli.xml`) para não colidirem com `application.properties`/logback do backend no classpath do fat JAR; Logback alinhado em 1.5.8 (Spring Boot 3.3.4).
+- Suíte: 139 testes no core + 16 no backend verdes; smoke test no JAR real confirmou H2 em `./data/banco/consultaoperadora`, upload com nome original, dashboard e export.
+
+## 8.6 Conclusão da Fase 5 (Spring Security)
+
+- Dependências: `spring-boot-starter-security`, `spring-boot-starter-validation`, `spring-security-oauth2-jose`, `spring-security-oauth2-resource-server` e `spring-security-test`.
+- Migração `V2__security.sql`: tabelas `app_user` (hash BCrypt) e `refresh_token` (token opaco, expiração, revogação) + seed `admin/admin123` (ADMIN+USER) e `user/user123` (USER).
+- `SecurityConfig`: API stateless, JWT HS256 com segredo configurável (`JWT_SECRET`, mínimo 32 bytes), validação de issuer, `@EnableMethodSecurity`, respostas 401/403 uniformes em JSON, CORS restrito (`app.cors.allowed-origins`, default `http://localhost:4200`) e headers padrão do Spring Security.
+- `AuthController`/`AuthService`: `POST /api/v1/auth/login`, `/refresh` (rotaciona e revoga o refresh anterior), `/logout` (revoga) e `GET /api/v1/auth/me`; access token 15 min, refresh 7 dias (configuráveis).
+- Autorização fina: `ROLE_ADMIN` para upload/processamento (`/api/v1/arquivos/upload`, `/api/classificacao`); `ROLE_USER`/`ROLE_ADMIN` para consultas, registros, export e dashboard; docs OpenAPI/Swagger públicos.
+- Rate limiting básico em memória no upload (janela deslizante de 60s por usuário; `app.security.upload-rate-limit-per-minute`, default 10; excedeu → 429 com `Retry-After`).
+- OpenAPI com esquema de segurança `bearerAuth` para testar via Swagger UI.
+- Testes: `SecurityIntegracaoTest` (401 sem token, login válido/inválido, token inválido, USER 403 em upload, ADMIN 202, refresh/rotação/logout, docs público) e `UploadRateLimitIntegracaoTest` (429 no 3º upload com limite 2); testes existentes autenticados com `@WithMockUser`.
+- Critério de aceite validado: chamadas sem token → 401; usuário comum não consegue disparar processamento → 403; smoke test no JAR real confirmou login, upload ADMIN, dashboard, 401/403 e preflight CORS.
+
+## 8.7 Conclusão da Fase 6 (Frontend Angular)
+
+- Projeto criado em `frontend/` com Angular CLI 22 (`npm`), standalone components, **signals** e control flow (`@if`/`@for`), sem `zone.js`; build de produção com code-splitting por rota (~290 kB iniciais; chunks lazy para login/upload/registros/dashboard/processamentos).
+- Serviços/utilitários: `AuthService` (login, refresh com compartilhamento de requisições concorrentes, logout, sessão em `localStorage`, `sessaoExpirada`), `PipelineService` (dashboard, upload com `HttpEventType.UploadProgress`, listar jobs, registros paginados, export Blob) e `NotificationService` (toasts).
+- Interceptors funcionais: `authInterceptor` anexa `Authorization: Bearer` em `/api/**`, ignora rotas de auth, renova via `/api/v1/auth/refresh` em 401 e repete a requisição original uma vez (limpa sessão e redireciona para `/login?expirado=1` se o refresh falhar); `errorInterceptor` mostra toasts com a mensagem JSON do backend (exceto 401).
+- Guardas funcionais: `authGuard` nas rotas autenticadas e `papelGuard('ROLE_ADMIN')` em `/upload`; sidebar/atalho de upload condicionados a `ROLE_ADMIN`.
+- Telas: login (reativo, com preenchimento rápido das contas seed e aviso de sessão expirada), shell responsivo com tema claro/escuro, dashboard (cards + barras por operadora/UF + detalhamento), upload (drag-and-drop/seleção múltipla, validação `.csv`/50 MB, fila sequencial com progresso e resultado do job), processamentos (tabela com badges, métricas e detalhes expansíveis) e registros (filtros UF/operadora, paginação, CNPJ formatado, export CSV autenticado).
+- Desvio consciente do plano: o frontend usa **CSS próprio com variáveis de tema** em vez de Angular Material, reduzindo dependências/risco de versão e mantendo bundle enxuto; a funcionalidade e o critério de aceite foram atendidos.
+- Desenvolvimento: `proxy.conf.json` (`/api` → `http://localhost:8080`) habilitado em `serve.options.proxyConfig`; CORS do backend default já permite `http://localhost:4200`.
+- Testes: **21 testes Vitest verdes** (`AuthService`, `authInterceptor`, `PipelineService`, helpers de formatação, `App` com/sem sessão e perfil ADMIN/USER); `ng build` sem erros.
+- E2E real (Edge headless via CDP, backend JAR + `ng serve`): login `admin/admin123`, dashboard renderizado, upload de `al_ativos.csv` (6 linhas → 1 inserido, 1 duplicado, 3 inválidos), registros exibindo “Alpha Telecom Ltda”, dashboard com 1 registro/1 job e logout voltando para `/login`; também validado acesso via proxy para login/upload/dashboard/registros e 401 sem token. Critério de aceite atendido: operador não técnico consegue enviar CSV, acompanhar e baixar resultados pelo navegador.
+
 ## 9. Próximos Passos Imediatos
 
 1. **[Feito]** Registrar este plano no repositório.
@@ -311,7 +351,10 @@ ConsultaOperadoraV2/
 3. **[Feito — Fase 1]** Quebrar o `Main` em serviços dedicados (`CnpjValidator`, `TelefoneNormalizer`, `OperadoraClassifier`, `CsvDelimiterDetector`, `CsvReaderService`/`CsvWriterService`, `DeduplicationService`, `ProcessamentoBatchService`, `MetricasProcessamento`) mantendo comportamento idêntico.
 4. **[Feito — Fase 2]** Cobertura ≥80% via JaCoCo (83,1%), 133 testes verdes, regressão com dataset maior e casos-limite de encoding/delimitador.
 5. **[Feito — Fase 3]** Núcleo extraído para módulo Maven reutilizável (`core/`) e aplicação **Spring Boot** criada (`backend/`): motor sob demanda + OpenAPI/Swagger + testes de integração MockMvc.
-6. **[PRÓXIMO — Fase 4]** Persistência com Spring Data JPA + Hibernate: entidades `ArquivoOrigem`, `ProcessamentoJob`, `EmpresaRegistroEntity`, `DuplicidadeLog`; migrações Flyway (`V1__init.sql`); deduplicação persistente entre execuções; endpoints `/api/v1` de upload/processamento/consulta/export/dashboard.
+6. **[Feito — Fase 4]** Persistência com Spring Data JPA + Hibernate: entidades `ArquivoOrigem`, `ProcessamentoJob`, `EmpresaRegistro`, `DuplicidadeLog`; migrações Flyway (`V1__init.sql`); deduplicação persistente entre execuções; endpoints `/api/v1` de upload/processamento/consulta/export/dashboard; transações explícitas e rollback corrigidos (ver §8.5).
+7. **[Feito — Fase 5]** Spring Security: JWT HS256 (access + refresh com rotação/revogação), BCrypt, seed de usuários via Flyway, `@PreAuthorize` ADMIN/USER, CORS e rate limiting no upload (ver §8.6).
+8. **[Feito — Fase 6]** Frontend Angular 22 (`frontend/`): login, upload, processamentos, registros com paginação/filtro/export e dashboard usando `/api/v1`, JWT Bearer com refresh automático e guardas de rota (ver §8.7).
+9. **[PRÓXIMO — Fase 7]** Documentação/observabilidade/entrega: Actuator/Micrometer, Docker Compose (PostgreSQL + backend + frontend), pipeline CI (Maven + Vitest/build) e configuração de deploy do build Angular.
 
 ## 8.3 Conclusão da Fase 3 (API REST Spring Boot)
 

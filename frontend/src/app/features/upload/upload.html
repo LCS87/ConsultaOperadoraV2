@@ -1,0 +1,150 @@
+<div class="page-header">
+  <div>
+    <h1>Upload de CSV</h1>
+    <p>Envie um ou mais arquivos de export para classificar e persistir os CNPJs no banco.</p>
+  </div>
+</div>
+
+<div class="alert alert-info dica">
+  O nome do arquivo deve conter a UF (<span class="mono">al_ativos.csv</span> ou
+  <span class="mono">ativos_al.csv</span>), com as colunas
+  <span class="mono">cnpj_completo, razao_social, endereco_completo, email, ano_abertura, telefones</span>.
+  Encoding aceito: ISO-8859-1. Limite de 50 MB por arquivo e de 10 uploads por minuto por usuario.
+</div>
+
+<section class="card dropzone-card">
+  <div
+    class="dropzone"
+    [class.arrastando]="arrastando()"
+    [class.desabilitado]="enviando()"
+    role="button"
+    tabindex="0"
+    (click)="seletor.click()"
+    (keydown)="aoTeclar($event, seletor)"
+    (dragover)="aoArrastar($event)"
+    (dragleave)="aoSair($event)"
+    (drop)="aoSoltar($event)"
+  >
+    <span class="drop-icon">⇧</span>
+    <strong>Arraste os arquivos CSV aqui ou clique para selecionar</strong>
+    <span class="muted small">Voce pode adicionar varios arquivos; eles serao enviados um a um.</span>
+    <input
+      #seletor
+      type="file"
+      class="sr-only"
+      accept=".csv,text/csv"
+      multiple
+      (change)="aoSelecionar($event, seletor)"
+    />
+  </div>
+
+  @if (fila().length > 0) {
+    <ul class="fila">
+      @for (item of fila(); track item.id) {
+        <li class="fila-item">
+          <div class="fila-topo">
+            <div class="fila-nome">
+              <strong>{{ item.file.name }}</strong>
+              <span class="muted small">{{ tamanhoLegivel(item.file.size) }}</span>
+            </div>
+            <div class="fila-status">
+              <span
+                class="badge"
+                [class.badge-neutro]="item.status === 'pendente'"
+                [class.badge-andamento]="item.status === 'enviando'"
+                [class.badge-sucesso]="item.status === 'concluido'"
+                [class.badge-erro]="item.status === 'erro'"
+              >
+                {{ rotuloStatus(item.status) }}
+              </span>
+              <button
+                type="button"
+                class="btn btn-ghost btn-sm"
+                (click)="remover(item.id)"
+                [disabled]="enviando()"
+                aria-label="Remover arquivo"
+              >
+                Remover
+              </button>
+            </div>
+          </div>
+
+          @if (item.status === 'enviando') {
+            <div class="progresso">
+              <div class="progresso-trilha">
+                <div class="progresso-barra" [style.width.%]="item.progresso"></div>
+              </div>
+              <span class="muted small">{{ item.progresso }}%</span>
+            </div>
+          }
+
+          @if (item.status === 'concluido') {
+            @if (item.job; as job) {
+              <div class="fila-resultado">
+                <span class="badge badge-sucesso">{{ job.status }}</span>
+                <span>UF {{ job.uf }}</span>
+                <span>{{ job.linhasLidas }} linha(s) lida(s)</span>
+                <span>{{ job.registrosInseridos }} inserido(s)</span>
+                <span>{{ job.duplicadosDescartados }} duplicado(s)</span>
+                <span>{{ job.cnpjInvalidosDescartados }} invalido(s)</span>
+              </div>
+            }
+          }
+
+          @if (item.status === 'erro' && item.erro) {
+            <div class="alert alert-erro fila-erro">{{ item.erro }}</div>
+          }
+        </li>
+      }
+    </ul>
+
+    <div class="fila-acoes">
+      <button type="button" class="btn btn-outline" (click)="limpar()" [disabled]="enviando()">
+        Limpar lista
+      </button>
+      <button
+        type="button"
+        class="btn btn-primary"
+        (click)="enviar()"
+        [disabled]="enviando() || aEnviar() === 0"
+      >
+        @if (enviando()) {
+          <span class="spinner"></span> Processando...
+        } @else {
+          Enviar e processar ({{ aEnviar() }})
+        }
+      </button>
+    </div>
+  } @else {
+    <div class="empty-state">
+      <strong>Nenhum arquivo na fila.</strong>
+      <span>Adicione CSVs acima para comecar.</span>
+    </div>
+  }
+</section>
+
+@if (ultimoJob(); as job) {
+  <section class="card resultado-card">
+    <div class="resultado-topo">
+      <div>
+        <h2>Ultimo processamento</h2>
+        <p class="muted small">
+          {{ job.arquivo }} · UF {{ job.uf }} · job #{{ job.id }}
+        </p>
+      </div>
+      <div class="acoes">
+        <a class="btn btn-outline btn-sm" routerLink="/processamentos">Ver processamentos</a>
+        <a class="btn btn-primary btn-sm" routerLink="/registros">Ver registros</a>
+      </div>
+    </div>
+    <div class="resultado-grid">
+      <div><span class="muted small">Linhas lidas</span><strong>{{ job.linhasLidas }}</strong></div>
+      <div><span class="muted small">Inseridos</span><strong>{{ job.registrosInseridos }}</strong></div>
+      <div><span class="muted small">Duplicados</span><strong>{{ job.duplicadosDescartados }}</strong></div>
+      <div><span class="muted small">CNPJ invalidos</span><strong>{{ job.cnpjInvalidosDescartados }}</strong></div>
+    </div>
+    @if (job.porOperadora) {
+      <p class="muted small por-operadora">Por operadora: <span class="mono">{{ job.porOperadora }}</span></p>
+    }
+  </section>
+}

@@ -1,0 +1,148 @@
+<div class="page-header">
+  <div>
+    <h1>Registros</h1>
+    <p>Empresas classificadas por operadora, com filtro por UF e operadora e exportacao em CSV.</p>
+  </div>
+  <button type="button" class="btn btn-primary" (click)="exportar()" [disabled]="exportando()">
+    @if (exportando()) {
+      <span class="spinner"></span> Exportando...
+    } @else {
+      Exportar CSV
+    }
+  </button>
+</div>
+
+<section class="card filtros">
+  <div class="field">
+    <label for="filtro-uf">UF</label>
+    <select
+      id="filtro-uf"
+      [value]="uf()"
+      (change)="aoMudarFiltro('uf', $any($event.target).value)"
+    >
+      <option value="">Todas</option>
+      @for (item of ufs; track item) {
+        <option [value]="item">{{ item }}</option>
+      }
+    </select>
+  </div>
+
+  <div class="field">
+    <label for="filtro-operadora">Operadora</label>
+    <select
+      id="filtro-operadora"
+      [value]="operadora()"
+      (change)="aoMudarFiltro('operadora', $any($event.target).value)"
+    >
+      <option value="">Todas</option>
+      @for (item of operadoras; track item) {
+        <option [value]="item">{{ item }}</option>
+      }
+    </select>
+  </div>
+
+  <div class="field field-tamanho">
+    <label for="filtro-tamanho">Por pagina</label>
+    <select
+      id="filtro-tamanho"
+      [value]="tamanho()"
+      (change)="aoMudarFiltro('tamanho', $any($event.target).value)"
+    >
+      @for (item of tamanhos; track item) {
+        <option [value]="item">{{ item }}</option>
+      }
+    </select>
+  </div>
+
+  <div class="filtros-acoes">
+    <button type="button" class="btn btn-outline btn-sm" (click)="limparFiltros()" [disabled]="!temFiltro()">
+      Limpar filtros
+    </button>
+    <button type="button" class="btn btn-outline btn-sm" (click)="carregar()" [disabled]="carregando()">
+      Atualizar
+    </button>
+  </div>
+</section>
+
+@if (erro()) {
+  <div class="alert alert-erro" role="alert">{{ erro() }}</div>
+}
+
+<div class="resumo-lista muted small">
+  @if (carregando()) {
+    <span class="spinner"></span> Carregando registros...
+  } @else {
+    Exibindo <strong>{{ intervalo() }}</strong> de <strong>{{ totalElementos() }}</strong> registro(s)
+    @if (temFiltro()) {
+      com os filtros aplicados
+    }
+  }
+</div>
+
+@if (!carregando() && registros().length === 0) {
+  <div class="card empty-state">
+    <strong>Nenhum registro encontrado.</strong>
+    <span>Ajuste os filtros ou envie um novo CSV para popular o banco.</span>
+  </div>
+} @else {
+  <div class="table-wrap" [class.carregando]="carregando()">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>CNPJ</th>
+          <th>Razao social</th>
+          <th>UF</th>
+          <th>Operadora</th>
+          <th>Telefones</th>
+          <th>E-mail</th>
+          <th>Endereco</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (registro of registros(); track registro.id) {
+          <tr>
+            <td class="mono quebra">{{ registro.cnpj | cnpj }}</td>
+            <td class="quebra">
+              <strong>{{ registro.razaoSocial }}</strong>
+              @if (registro.anoAbertura) {
+                <span class="muted small ano">Desde {{ registro.anoAbertura }}</span>
+              }
+            </td>
+            <td><span class="badge badge-neutro">{{ registro.uf }}</span></td>
+            <td><span class="{{ classeOperadora(registro.operadora) }}">{{ registro.operadora }}</span></td>
+            <td class="quebra">
+              <span>{{ registro.telefones }}</span>
+              @if (registro.telefoneNormalizado) {
+                <span class="muted small mono normalizado">{{ registro.telefoneNormalizado }}</span>
+              }
+            </td>
+            <td class="quebra">{{ registro.email }}</td>
+            <td class="quebra">{{ registro.endereco }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+
+  @if (totalPaginas() > 1) {
+    <nav class="paginacao" aria-label="Paginacao de registros">
+      <button
+        type="button"
+        class="btn btn-outline btn-sm"
+        (click)="irParaPagina(pagina() - 1)"
+        [disabled]="pagina() === 0 || carregando()"
+      >
+        Anterior
+      </button>
+      <span class="muted small">Pagina {{ pagina() + 1 }} de {{ totalPaginas() }}</span>
+      <button
+        type="button"
+        class="btn btn-outline btn-sm"
+        (click)="irParaPagina(pagina() + 1)"
+        [disabled]="pagina() + 1 >= totalPaginas() || carregando()"
+      >
+        Proxima
+      </button>
+    </nav>
+  }
+}

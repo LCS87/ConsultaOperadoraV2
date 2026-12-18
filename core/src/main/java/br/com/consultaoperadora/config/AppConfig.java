@@ -11,12 +11,15 @@ import java.util.Properties;
 /**
  * Configuração externa da aplicação (Fase 0 do plano de melhoria).
  *
- * Precedência: variável de ambiente > system property (-Dapp.chave=valor) > application.properties.
+ * Precedência: variável de ambiente > system property (-Dapp.chave=valor) > consulta-operadora.properties.
  * Substitui os caminhos hardcoded em Windows que existiam no Main.java legado.
+ *
+ * O nome do arquivo evita colisão com o application.properties do backend
+ * (ambos ficariam na raiz do classpath no JAR executável do Spring Boot).
  */
 public final class AppConfig {
 
-    private static final String DEFAULT_PROPERTIES_FILE = "application.properties";
+    private static final String DEFAULT_PROPERTIES_FILE = "consulta-operadora.properties";
 
     private final Path inputFolder;
     private final Path outputFolder;
@@ -83,7 +86,7 @@ public final class AppConfig {
     }
 
     private static String resolve(String key, String defaultValue, Properties fileProps) {
-        // Precedência: -Dpropriedade > variável de ambiente > application.properties > default.
+        // Precedência: -Dpropriedade > variável de ambiente > consulta-operadora.properties > default.
         // Propriedades de sistema vêm primeiro para permitir overrides pontuais por CLI
         // (inclusive em JARs com Main-Class definida, onde JAVA_TOOL_OPTIONS pode atrasar).
         String value = System.getProperty(key);

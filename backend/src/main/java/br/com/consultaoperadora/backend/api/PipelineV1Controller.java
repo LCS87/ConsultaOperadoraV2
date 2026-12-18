@@ -18,6 +18,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -44,6 +45,7 @@ import java.util.Map;
 @RestController
 @RequestMapping("/api/v1")
 @Tag(name = "Pipeline v1", description = "Upload, processamento, consulta e dashboard backed pelo banco (JPA/Hibernate)")
+@PreAuthorize("hasAnyRole('USER', 'ADMIN')")
 public class PipelineV1Controller {
 
     private final UploadProcessingService uploads;
@@ -62,15 +64,16 @@ public class PipelineV1Controller {
     }
 
     @Operation(summary = "Upload + ingestão de um CSV no banco (dedupe persistente por CNPJ)")
+    @PreAuthorize("hasRole('ADMIN')")
     @PostMapping(value = "/arquivos/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<JobResponse> upload(@RequestPart("file") MultipartFile file) throws IOException {
         ProcessamentoJobEntity job;
         try {
             // ingestao.processar lanca IOException (verificado) -> embalada em UncheckedIOException
             // e desembalada no catch abaixo.
-            job = uploads.processarComPersistencia(file, path -> {
+            job = uploads.processarComPersistencia(file, (path, nomeOriginal) -> {
                 try {
-                    return ingestao.processar(path);
+                    return ingestao.processar(path, nomeOriginal);
                 } catch (IOException e) {
                     throw new UncheckedIOException(e);
                 }

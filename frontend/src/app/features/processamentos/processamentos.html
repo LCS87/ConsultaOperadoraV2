@@ -1,0 +1,92 @@
+<div class="page-header">
+  <div>
+    <h1>Processamentos</h1>
+    <p>Ultimos 20 jobs de ingestao com status, metricas e auditoria de descartes.</p>
+  </div>
+  <button type="button" class="btn btn-outline" (click)="carregar()" [disabled]="carregando()">
+    Atualizar
+  </button>
+</div>
+
+@if (erro()) {
+  <div class="alert alert-erro" role="alert">{{ erro() }}</div>
+}
+
+@if (carregando() && jobs().length === 0) {
+  <div class="card empty-state">
+    <span class="spinner"></span>
+    <p>Carregando processamentos...</p>
+  </div>
+} @else if (jobs().length === 0) {
+  <div class="card empty-state">
+    <strong>Nenhum processamento registrado.</strong>
+    <span>Os jobs aparecem aqui apos o upload de um CSV.</span>
+  </div>
+} @else {
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Arquivo</th>
+          <th>Status</th>
+          <th class="num">Linhas</th>
+          <th class="num">Inseridos</th>
+          <th class="num">Duplicados</th>
+          <th class="num">Invalidos</th>
+          <th class="num">Duracao</th>
+          <th>Inicio</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (job of jobs(); track job.id) {
+          <tr>
+            <td class="mono">{{ job.id }}</td>
+            <td>
+              <strong class="arquivo-nome">{{ job.arquivo }}</strong>
+              <span class="muted small uf">{{ job.uf ?? '-' }}</span>
+            </td>
+            <td><span class="{{ classeStatus(job.status) }}">{{ job.status }}</span></td>
+            <td class="num">{{ job.linhasLidas }}</td>
+            <td class="num">{{ job.registrosInseridos }}</td>
+            <td class="num">{{ job.duplicadosDescartados }}</td>
+            <td class="num">{{ job.cnpjInvalidosDescartados }}</td>
+            <td class="num">{{ duracao(job.duracaoMs) }}</td>
+            <td>{{ dataHora(job.iniciadoEm) }}</td>
+            <td>
+              <button type="button" class="btn btn-ghost btn-sm" (click)="alternarDetalhes(job.id)">
+                {{ expandido() === job.id ? 'Fechar' : 'Detalhes' }}
+              </button>
+            </td>
+          </tr>
+          @if (expandido() === job.id) {
+            <tr class="linha-detalhe">
+              <td colspan="10">
+                <div class="detalhe-grid">
+                  <div>
+                    <span class="muted small">Finalizado em</span>
+                    <strong>{{ dataHora(job.finalizadoEm) }}</strong>
+                  </div>
+                  <div>
+                    <span class="muted small">Por operadora</span>
+                    <strong class="mono">{{ job.porOperadora || '-' }}</strong>
+                  </div>
+                  <div>
+                    <span class="muted small">Arquivo de origem</span>
+                    <strong>{{ job.arquivo }}</strong>
+                  </div>
+                </div>
+                @if (job.mensagemErro) {
+                  <div class="alert alert-erro detalhe-erro">
+                    <strong>Mensagem de erro:</strong> {{ job.mensagemErro }}
+                  </div>
+                }
+              </td>
+            </tr>
+          }
+        }
+      </tbody>
+    </table>
+  </div>
+}

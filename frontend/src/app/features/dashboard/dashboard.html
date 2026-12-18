@@ -1,0 +1,124 @@
+<div class="page-header">
+  <div>
+    <h1>Dashboard</h1>
+    <p>Visao geral dos registros classificados e jobs processados no banco.</p>
+  </div>
+  <div class="acoes">
+    @if (auth.admin()) {
+      <a class="btn btn-primary" routerLink="/upload">Enviar CSV</a>
+    }
+    <button type="button" class="btn btn-outline" (click)="carregar()" [disabled]="carregando()">
+      Atualizar
+    </button>
+  </div>
+</div>
+
+@if (erro()) {
+  <div class="alert alert-erro" role="alert">{{ erro() }}</div>
+}
+
+@if (carregando() && !resumo()) {
+  <div class="card empty-state">
+    <span class="spinner"></span>
+    <p>Carregando indicadores...</p>
+  </div>
+} @else {
+  <section class="stats-grid">
+    <div class="card stat">
+      <span class="stat-label">Registros classificados</span>
+      <strong class="stat-value">{{ resumo()?.totalRegistros ?? 0 }}</strong>
+      <span class="muted small">CNPJs unicos persistidos</span>
+    </div>
+    <div class="card stat">
+      <span class="stat-label">Jobs processados</span>
+      <strong class="stat-value">{{ resumo()?.totalJobs ?? 0 }}</strong>
+      <span class="muted small">Uploads recebidos e auditados</span>
+    </div>
+    <div class="card stat">
+      <span class="stat-label">Operadoras identificadas</span>
+      <strong class="stat-value">{{ totalOperadoras() }}</strong>
+      <span class="muted small">CLARO, VIVO, TIM, OI, FIXO, SEM_OPERADORA</span>
+    </div>
+    <div class="card stat">
+      <span class="stat-label">UFs atendidas</span>
+      <strong class="stat-value">{{ totalUfs() }}</strong>
+      <span class="muted small">Regiao Nordeste</span>
+    </div>
+  </section>
+
+  @if ((resumo()?.itens?.length ?? 0) === 0) {
+    <div class="card empty-state">
+      <strong>Nenhum registro classificado ainda.</strong>
+      @if (auth.admin()) {
+        <p>Envie um CSV na tela de upload para comecar.</p>
+        <a class="btn btn-primary" routerLink="/upload">Enviar CSV</a>
+      } @else {
+        <p>Aguarde o processamento de arquivos pelo perfil administrador.</p>
+      }
+    </div>
+  } @else {
+    <section class="charts-grid">
+      <div class="card chart-card">
+        <h2>Distribuicao por operadora</h2>
+        <p class="muted small">Total de registros agrupados por operadora em todas as UFs.</p>
+        <ul class="barras">
+          @for (item of porOperadora(); track item.rotulo) {
+            <li>
+              <div class="barra-topo">
+                <span class="{{ classeOperadora(item.rotulo) }}">{{ item.rotulo }}</span>
+                <strong>{{ item.quantidade }}</strong>
+              </div>
+              <div class="barra-trilha">
+                <div class="barra-preenchida op-bg-{{ item.rotulo.toLowerCase() }}"
+                     [style.width.%]="percentual(item.quantidade, maxOperadora())"></div>
+              </div>
+            </li>
+          }
+        </ul>
+      </div>
+
+      <div class="card chart-card">
+        <h2>Distribuicao por UF</h2>
+        <p class="muted small">Total de registros agrupados por unidade federativa.</p>
+        <ul class="barras">
+          @for (item of porUf(); track item.rotulo) {
+            <li>
+              <div class="barra-topo">
+                <span class="badge badge-neutro">{{ item.rotulo }}</span>
+                <strong>{{ item.quantidade }}</strong>
+              </div>
+              <div class="barra-trilha">
+                <div class="barra-preenchida barra-uf"
+                     [style.width.%]="percentual(item.quantidade, maxUf())"></div>
+              </div>
+            </li>
+          }
+        </ul>
+      </div>
+    </section>
+
+    <section class="card tabela-detalhe">
+      <h2>Detalhamento por operadora e UF</h2>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Operadora</th>
+              <th>UF</th>
+              <th class="num">Quantidade</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (item of resumo()?.itens ?? []; track item.operadora + '-' + item.uf) {
+              <tr>
+                <td><span class="{{ classeOperadora(item.operadora) }}">{{ item.operadora }}</span></td>
+                <td>{{ item.uf }}</td>
+                <td class="num">{{ item.quantidade }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  }
+}

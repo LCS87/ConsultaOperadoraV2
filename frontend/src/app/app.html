@@ -1,0 +1,69 @@
+@if (auth.autenticado()) {
+  <div class="layout">
+    <aside class="sidebar" [class.aberta]="menuAberto()">
+      <div class="brand">
+        <span class="brand-mark">CO</span>
+        <div>
+          <strong>ConsultaOperadora</strong>
+          <small>Painel operacional</small>
+        </div>
+      </div>
+
+      <nav class="nav" aria-label="Navegacao principal">
+        <a routerLink="/dashboard" routerLinkActive="ativo">
+          <span class="nav-icon">▦</span> Dashboard
+        </a>
+        @if (auth.admin()) {
+          <a routerLink="/upload" routerLinkActive="ativo">
+            <span class="nav-icon">⇧</span> Upload CSV
+          </a>
+        }
+        <a routerLink="/processamentos" routerLinkActive="ativo">
+          <span class="nav-icon">⏱</span> Processamentos
+        </a>
+        <a routerLink="/registros" routerLinkActive="ativo">
+          <span class="nav-icon">☰</span> Registros
+        </a>
+      </nav>
+
+      <div class="sidebar-footer">
+        @if (auth.usuario(); as u) {
+          <div class="user-chip">
+            <span class="avatar">{{ iniciais(u.nome) }}</span>
+            <div class="user-info">
+              <strong>{{ u.nome }}</strong>
+              <small>{{ u.username }} · {{ auth.admin() ? 'Administrador' : 'Consulta' }}</small>
+            </div>
+          </div>
+        }
+        <button type="button" class="btn btn-outline btn-block btn-logout" (click)="auth.logout()">
+          Sair
+        </button>
+      </div>
+    </aside>
+
+    @if (menuAberto()) {
+      <div class="backdrop" (click)="menuAberto.set(false)"></div>
+    }
+
+    <div class="main-wrap">
+      <header class="topbar">
+        <button type="button" class="menu-toggle" (click)="menuAberto.set(!menuAberto())" aria-label="Abrir menu">
+          ☰
+        </button>
+        <span class="topbar-title">{{ titulo() }}</span>
+        <div class="topbar-actions">
+          <button type="button" class="btn btn-ghost btn-sm" (click)="alternarTema()">
+            {{ tema() === 'dark' ? '☀ Tema claro' : '☾ Tema escuro' }}
+          </button>
+        </div>
+      </header>
+      <main class="content">
+        <router-outlet />
+      </main>
+    </div>
+  </div>
+} @else {
+  <router-outlet />
+}
+<app-toasts />

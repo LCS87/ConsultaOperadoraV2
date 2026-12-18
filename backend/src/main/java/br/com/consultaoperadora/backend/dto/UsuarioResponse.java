@@ -1,0 +1,6 @@
+package br.com.consultaoperadora.backend.dto;
+
+import java.util.List;
+
+public record UsuarioResponse(String username, String nome, List<String> roles) {
+}

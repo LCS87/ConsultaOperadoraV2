@@ -25,7 +25,9 @@ class AppConfigTest {
         System.setProperty("app.input-folder", "/tmp/entrada-teste");
         try {
             AppConfig cfg = AppConfig.load();
-            assertEquals("/tmp/entrada-teste", cfg.getInputFolder().toString());
+            // Paths.get normaliza separadores conforme o SO (no Windows: \tmp\entrada-teste)
+            assertEquals(java.nio.file.Paths.get("/tmp/entrada-teste").toString(),
+                    cfg.getInputFolder().toString());
         } finally {
             System.clearProperty("app.input-folder");
         }

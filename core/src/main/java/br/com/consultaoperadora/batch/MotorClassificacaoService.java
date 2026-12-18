@@ -66,7 +66,22 @@ public final class MotorClassificacaoService {
      *        Receita (formato + DV). {@code false} (CLI/paridade): apenas 14 dígitos.
      */
     public Resultado classificarArquivo(Path csvPath, boolean validarDigitosVerificadores) throws IOException {
-        String fileName = csvPath.getFileName().toString();
+        return classificarArquivo(csvPath, csvPath.getFileName().toString(), validarDigitosVerificadores);
+    }
+
+    /**
+     * Classifica usando um nome de arquivo lógico (ex.: nome original do upload)
+     * para extração de UF e preenchimento do resultado, sem depender do nome
+     * físico/temporário em disco.
+     */
+    public Resultado classificarArquivo(Path csvPath, String nomeArquivoLogico) throws IOException {
+        return classificarArquivo(csvPath, nomeArquivoLogico, true);
+    }
+
+    public Resultado classificarArquivo(Path csvPath, String nomeArquivoLogico,
+                                        boolean validarDigitosVerificadores) throws IOException {
+        String fileName = (nomeArquivoLogico == null || nomeArquivoLogico.isBlank())
+                ? csvPath.getFileName().toString() : nomeArquivoLogico;
         String uf = extrairUf(fileName);
         if (uf == null) {
             throw new IllegalArgumentException(

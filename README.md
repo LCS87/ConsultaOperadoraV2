@@ -1,236 +1,281 @@
 # ConsultaOperadoraV2
 
-## 📋 Sobre o Projeto
+Sistema para processar arquivos CSV de CNPJs e classificar cada empresa por **operadora de telefonia** (CLARO, VIVO, TIM, OI, FIXO ou SEM_OPERADORA), com foco nas UFs do Nordeste (AL, BA, CE, MA, PB, PE, PI, RN, SE).
 
-**ConsultaOperadoraV2** é uma aplicação Java desenvolvida para processar arquivos CSV contendo dados de CNPJs e classificar empresas por operadora de telefonia. O sistema é especializado no processamento de dados da região Nordeste do Brasil, identificando automaticamente a operadora de telefonia (CLARO, VIVO, TIM, OI, FIXO ou SEM OPERADORA) associada a cada CNPJ.
+O projeto evoluiu de um CLI único para um **reator Maven multi-módulo**:
 
-O projeto utiliza processamento paralelo para otimizar o desempenho e suporta múltiplos formatos de arquivo CSV, com detecção automática de delimitadores e validação de dados.
+| Módulo | Descrição | Artefato |
+|---|---|---|
+| `core/` | Regras de negócio puras (CNPJ, telefone, operadora, CSV, deduplicação) + CLI de processamento em lote | `core/target/consulta-operadora.jar` (JAR executável) |
+| `backend/` | API REST Spring Boot 3.3 + persistência JPA/Flyway + Spring Security JWT + OpenAPI/Swagger | `backend/target/consulta-operadora-backend.jar` |
+| `frontend/` | Painel Angular 22 (standalone + signals + CSS próprio) para login, upload, processamentos, registros/export e dashboard | `frontend/dist/frontend/browser/` |
+| `backend/src/main/resources/db/migration/` | Migrações Flyway (`V1__init.sql`, `V2__security.sql`) | — |
 
-## ✨ Funcionalidades
+## Funcionalidades
 
-### Principais Características
+- **CLI em lote**: processa CSVs por UF e gera `{UF} - {OPERADORA}.csv` (paridade preservada com o legado).
+- **API REST** (`/api/v1`): upload/ingestão de CSV, jobs de processamento, consulta paginada de registros, exportação CSV e dashboard com contagens reais do banco.
+- **Deduplicação persistente**: reprocessar o mesmo arquivo não duplica CNPJs (garantia pelo banco, com auditoria em `duplicidade_log`).
+- **Transações**: o job é criado como `EM_EXECUCAO` e concluído junto com os registros; falhas fazem rollback dos registros parciais e marcam o job como `FALHA` (transação `REQUIRES_NEW`).
+- **Segurança (Fase 5)**: login JWT (access + refresh com rotação/revogação), papéis `ROLE_ADMIN` e `ROLE_USER`, `@PreAuthorize`, CORS restrito e rate limiting básico de uploads.
+- **Painel web (Fase 6)**: Angular com tela de login, shell responsivo (tema claro/escuro), dashboard com gráficos por operadora/UF, upload com arrastar-e-soltar/progresso/fila, lista de processamentos com detalhes e registros paginados com filtros e export CSV.
+- **Detecção de delimitador**: vírgula, ponto e vírgula ou tabulação.
+- **Validação de CNPJ (formato + dígitos verificadores)** e normalização/classificação de telefones (libphonenumber + fallback por prefixo).
 
-- 🔄 **Processamento em Lote**: Processa múltiplos arquivos CSV simultaneamente
-- 🔍 **Detecção Automática de Delimitadores**: Identifica automaticamente vírgula, ponto e vírgula ou tabulação
-- 📱 **Classificação por Operadora**: Identifica a operadora de telefonia com base nos números de telefone
-- 🗑️ **Deduplicação**: Remove CNPJs duplicados durante o processamento
-- ⚡ **Processamento Paralelo**: Utiliza thread pool para maior performance
-- 📊 **Log Detalhado**: Gera log completo de processamento com métricas e estatísticas
-- 📞 **Suporte a Múltiplos Formatos**: Aceita diferentes formatos de telefone:
-  - `(DD) NNNN-NNNN`
-  - `DD-NNNNNNNN`
-- 🎯 **Filtro Regional**: Processa apenas arquivos da região Nordeste (AL, BA, CE, MA, PB, PE, PI, RN, SE)
-- ✅ **Validação de CNPJ**: Valida e filtra apenas CNPJs com 14 dígitos
+## Requisitos
 
-### Operadoras Suportadas
+- **JDK 17+** (validado com Java 21)
+- **Maven 3.9+**
+- Para o CLI: apenas o JAR `core/target/consulta-operadora.jar`
+- Para o backend: H2 embutido (padrão dev/teste) ou PostgreSQL 13+ (produção)
 
-- **CLARO**
-- **VIVO**
-- **TIM**
-- **OI**
-- **FIXO**
-- **SEM OPERADORA**
+## Build e testes
 
-## 🛠️ Tecnologias Utilizadas
-
-- **Java**: Linguagem de programação principal
-- **OpenCSV**: Biblioteca para leitura e escrita de arquivos CSV
-- **libphonenumber** (Google Phone Number Library): Biblioteca para validação e identificação de operadoras de telefone
-- **Maven**: Gerenciamento de dependências e build
-
-## 📦 Requisitos
-
-- **Java**: JDK 8 ou superior
-- **Maven**: 3.6 ou superior (para build e gerenciamento de dependências)
-- **Sistema Operacional**: Windows, Linux ou macOS
-
-## 🚀 Instalação
-
-### Pré-requisitos
-
-Certifique-se de ter o Java e o Maven instalados:
+Na raiz do repositório:
 
 ```bash
-java -version
-mvn -version
+mvn -B clean verify      # compila core + backend, roda todos os testes e o gate JaCoCo
+mvn -B package           # gera os JARs executáveis em core/target e backend/target
+
+cd frontend
+npm install
+npm test -- --watch=false   # testes unitários (Vitest + HttpTestingController)
+npm run build               # build de produção em frontend/dist/frontend/browser
 ```
 
-### Clonando o Repositório
+No PowerShell, propriedades `-D` devem ir entre aspas (ex.: `mvn -B test "-Dtest=ApiIntegracaoTest"`).
+
+Estrutura de testes: `core` tem suíte unitária/regressão (regras de negócio e paridade do pipeline), `backend` tem testes de integração Spring Boot (MockMvc, JPA/Flyway em H2 em memória via profile `test`, segurança JWT e rate limit) e `frontend` tem testes de `AuthService`, interceptor JWT (header Bearer, refresh no 401, falha do refresh), `PipelineService`, pipes/helpers e shell autenticado.
+
+## CLI (processamento em lote)
 
 ```bash
-git clone <url-do-repositorio>
-cd ConsultaOperadoraV2
+java -jar core/target/consulta-operadora.jar
+java -jar core/target/consulta-operadora.jar --help
 ```
 
-### Compilando o Projeto
+### Configuração do CLI
+
+Precedência: **`-Dpropriedade` > variável de ambiente > `consulta-operadora.properties` > default**.
+
+O arquivo `core/src/main/resources/consulta-operadora.properties` fica empacotado no JAR (nome diferente de `application.properties` de propósito, para não colidir com a configuração do backend). Principais chaves:
+
+| Propriedade | Default | Descrição |
+|---|---|---|
+| `app.input-folder` | `./data/export` | Pasta com os CSVs de entrada |
+| `app.output-folder` | `./data/arquivos_finalizados` | Pasta de saída dos CSVs `{UF} - {OPERADORA}.csv` e do log |
+| `app.thread-pool-size` | `6` | Threads do processamento paralelo |
+| `app.ufs-permitidas` | `AL,BA,CE,MA,PB,PE,PI,RN,SE` | UFs aceitas |
+
+Exemplo:
 
 ```bash
-mvn clean compile
+java -Dapp.input-folder=./data/export -Dapp.output-folder=./data/out -jar core/target/consulta-operadora.jar
 ```
 
-### Gerando o JAR Executável
+Log do CLI: `logback-cli.xml` (console + arquivo rolante `${app.output-folder}/processamento.log`), configurado apenas pelo `Main` do CLI para não interferir no log do Spring Boot.
+
+### Formato do CSV de entrada
+
+Mínimo de 6 colunas, com cabeçalho:
+
+`cnpj_completo`, `razao_social`, `endereco_completo`, `email`, `ano_abertura`, `telefones`
+
+- Encoding lido: `ISO-8859-1` (com BOM opcional).
+- Nome do arquivo deve conter a UF: `{UF}_*.csv` ou `*_{UF}.csv` (ex.: `al_ativos.csv`, `ativos_al.csv`).
+- Saída do CLI: `{UF} - CLARO.csv`, `{UF} - VIVO.csv`, `{UF} - TIM.csv`, `{UF} - OI.csv`, `{UF} - FIXO.csv`, `{UF} - SEM_OPERADORA.csv` (separador `;`).
+
+## Backend (API REST)
 
 ```bash
-mvn clean package
+java -jar backend/target/consulta-operadora-backend.jar
 ```
 
-O arquivo JAR será gerado em `target/ConsultaOperadoraV2-<versao>.jar`
+- API: `http://localhost:8080`
+- Swagger UI: `http://localhost:8080/swagger-ui.html`
+- OpenAPI JSON: `http://localhost:8080/v3/api-docs` (público)
 
-## ⚙️ Configuração
+### Perfis e configuração (`backend/src/main/resources/application.properties`)
 
-Antes de executar a aplicação, é necessário configurar os caminhos de entrada e saída no arquivo `Main.java`:
+| Item | Default (dev/teste) | Produção |
+|---|---|---|
+| `spring.datasource.url` | `jdbc:h2:file:./data/banco/consultaoperadora;AUTO_SERVER=TRUE` | profile `postgres` ou env `DB_URL` |
+| `spring.datasource.username` / `password` | `sa` / vazio | env `DB_USER` / `DB_PASSWORD` |
+| `spring.datasource.driver-class-name` | `org.h2.Driver` | env `DB_DRIVER=org.postgresql.Driver` |
+| `spring.jpa.hibernate.ddl-auto` | `validate` (schema só via Flyway) | `validate` |
+| `app.security.jwt.secret` | segredo de desenvolvimento | **env `JWT_SECRET`** (mín. 32 bytes, HS256) |
+| `app.security.jwt.access-ttl` / `refresh-ttl` | `15m` / `7d` | idem |
+| `app.cors.allowed-origins` | `http://localhost:4200` | env `CORS_ALLOWED_ORIGINS` (lista separada por vírgula) |
+| `app.security.upload-rate-limit-per-minute` | `10` | idem (`0` desativa) |
 
-```java
-private static final String INPUT_FOLDER = "E:\\Projetos JAVA\\CnpjDownloader\\cnpj_data\\export";
-private static final String OUTPUT_FOLDER = "E:\\Projetos JAVA\\CnpjDownloader\\arquivos_finalizados";
-```
-
-**Importante**: Ajuste esses caminhos conforme sua estrutura de diretórios.
-
-### Configurações Adicionais
-
-- **THREAD_POOL_SIZE**: Número de threads para processamento paralelo (padrão: 6)
-- **Formato de Arquivos de Entrada**: Os arquivos CSV devem seguir o padrão de nomenclatura:
-  - `{UF}_*.csv` (ex: `al_ativos.csv`)
-  - `*_{UF}.csv` (ex: `ativos_al.csv`)
-
-## 📖 Como Usar
-
-### Estrutura de Entrada
-
-Os arquivos CSV de entrada devem conter as seguintes colunas (mínimo 6 colunas):
-
-1. `cnpj_completo` - CNPJ completo (14 dígitos)
-2. `razao_social` - Razão social da empresa
-3. `endereco_completo` - Endereço completo
-4. `email` - E-mail da empresa
-5. `ano_abertura` - Ano de abertura
-6. `telefones` - Números de telefone (pode conter múltiplos números)
-
-### Executando a Aplicação
+Ativando o profile PostgreSQL:
 
 ```bash
-java -jar target/ConsultaOperadoraV2-<versao>.jar
+java -jar backend/target/consulta-operadora-backend.jar --spring.profiles.active=postgres
+# ou somente via variáveis de ambiente:
+DB_URL=jdbc:postgresql://localhost:5432/consultaoperadora DB_USER=consulta DB_PASSWORD=consulta DB_DRIVER=org.postgresql.Driver java -jar backend/target/consulta-operadora-backend.jar
 ```
 
-Ou, se estiver usando Maven:
+**Observações importantes sobre `application.properties`:**
+- O profile `postgres` começa em um documento separado por `#---` seguido imediatamente de `spring.config.activate.on-profile=postgres` (sem linhas de comentário entre o separador e a chave de ativação — o parser do Spring Boot pode ignorar o documento inteiro caso contrário).
+- O profile de teste `backend/src/test/resources/application-test.properties` sobrescreve apenas o datasource para H2 em memória (`jdbc:h2:mem:consultaoperadora-test-${random.uuid}`), sem tocar em `./data/banco`.
+
+### Autenticação e autorização (Fase 5)
+
+A API é stateless com **JWT Bearer (HS256)**. Rotas públicas: `/api/v1/auth/**`, `/v3/api-docs/**`, `/swagger-ui/**`, `/swagger-ui.html`.
+
+Fluxo:
+
+1. `POST /api/v1/auth/login` com `{"username": "...", "password": "..."}` → retorna `accessToken`, `refreshToken`, `tokenType` (`Bearer`), `expiresIn`, `username`, `nome`, `roles`.
+2. Envie `Authorization: Bearer <accessToken>` nas demais chamadas.
+3. `POST /api/v1/auth/refresh` com `{"refreshToken": "..."}` → emite novo par e **revoga/rotaciona** o refresh token anterior.
+4. `POST /api/v1/auth/logout` com `{"refreshToken": "..."}` → revoga o refresh token.
+5. `GET /api/v1/auth/me` → dados do usuário autenticado.
+
+**Usuários seed (Flyway `V2__security.sql`, apenas desenvolvimento):**
+
+| Usuário | Senha | Papéis |
+|---|---|---|
+| `admin` | `admin123` | `ROLE_ADMIN`, `ROLE_USER` |
+| `user` | `user123` | `ROLE_USER` |
+
+> Em produção, troque as senhas/desative esses usuários e defina `JWT_SECRET` forte. As senhas são armazenadas como hash BCrypt (`BCryptPasswordEncoder`).
+
+**Permissões por método (`@PreAuthorize`):**
+
+| Papel | Pode |
+|---|---|
+| `ROLE_ADMIN` | Tudo que `ROLE_USER` pode + upload/ingestão (`POST /api/v1/arquivos/upload`) e classificação legada (`POST /api/classificacao`) |
+| `ROLE_USER` | Consultas, registros paginados, export CSV, dashboard, validação de CNPJ/telefone |
+
+- Sem token/inválido → `401` JSON `{ "status": 401, "erro": "Nao autenticado", "mensagem": "..." }`
+- Sem permissão → `403` JSON `{ "status": 403, "erro": "Acesso negado", "mensagem": "..." }`
+- Uploads acima do limite por minuto → `429` com header `Retry-After: 60`
+- CORS liberado apenas para as origens configuradas, com métodos `GET, POST, PUT, PATCH, DELETE, OPTIONS` e header exposto `Content-Disposition` (download).
+
+Exemplo com `curl`:
 
 ```bash
-mvn exec:java -Dexec.mainClass="Main"
+# login (guardar o accessToken)
+curl -s -X POST http://localhost:8080/api/v1/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"username":"admin","password":"admin123"}'
+
+# upload (ADMIN)
+curl -s -X POST http://localhost:8080/api/v1/arquivos/upload \
+  -H "Authorization: Bearer $TOKEN" \
+  -F "file=@core/src/test/resources/exemplo_ne/al_ativos.csv"
+
+# dashboard (USER ou ADMIN)
+curl -s http://localhost:8080/api/v1/dashboard/resumo -H "Authorization: Bearer $TOKEN"
 ```
 
-### Saída
+### Endpoints `/api/v1`
 
-A aplicação gera arquivos CSV separados por operadora no diretório de saída configurado:
+| Método | Rota | Papel | Descrição |
+|---|---|---|---|
+| POST | `/api/v1/auth/login` | público | Login e emissão de tokens |
+| POST | `/api/v1/auth/refresh` | público | Renova tokens (rotaciona refresh) |
+| POST | `/api/v1/auth/logout` | público | Revoga refresh token |
+| GET | `/api/v1/auth/me` | autenticado | Usuário do token |
+| POST | `/api/v1/arquivos/upload` | ADMIN | Upload + ingestão no banco (multipart `file`); nome do arquivo no job é o nome original do upload |
+| GET | `/api/v1/processamentos` | USER/ADMIN | Últimos 20 jobs com métricas e nome do arquivo |
+| GET | `/api/v1/processamentos/{id}` | USER/ADMIN | Detalhe de um job |
+| GET | `/api/v1/registros` | USER/ADMIN | Consulta paginada (`uf`, `operadora`, `page`, `size`; resposta com `conteudo`, `pagina`, `tamanhoPagina`, `totalElementos`, `totalPaginas`) |
+| GET | `/api/v1/registros/export` | USER/ADMIN | Export CSV do banco (UTF-8 com BOM, streaming; aceita filtros `uf` e `operadora`) |
+| GET | `/api/v1/dashboard/resumo` | USER/ADMIN | Contagens reais por operadora/UF e total de jobs/registros |
 
-- `{UF} - CLARO.csv`
-- `{UF} - VIVO.csv`
-- `{UF} - TIM.csv`
-- `{UF} - OI.csv`
-- `{UF} - FIXO.csv`
-- `{UF} - SEM_OPERADORA.csv`
+Endpoints legados da Fase 3 (mantidos por compatibilidade, também protegidos): `POST /api/classificacao` (ADMIN), `GET /api/cnpj/validar`, `GET /api/telefone/classificar`, `GET /api/dashboard/resumo` (USER/ADMIN).
 
-Cada arquivo contém apenas os CNPJs classificados para aquela operadora específica.
+## Frontend (painel Angular — Fase 6)
 
-### Log de Processamento
+```bash
+# em um terminal: backend na porta 8080
+java -jar backend/target/consulta-operadora-backend.jar
 
-Um arquivo de log detalhado é gerado em `{OUTPUT_FOLDER}/processamento.log` contendo:
+# em outro terminal: frontend na porta 4200
+cd frontend
+npm install
+npm start
+```
 
-- Timestamp de cada operação
-- Progresso do processamento
-- Estatísticas por arquivo
-- Relatório final com métricas consolidadas
-- Tratamento de erros
+Acesse `http://localhost:4200` e entre com `admin/admin123` (ADMIN: vê e usa tudo, inclusive Upload) ou `user/user123` (USER: dashboard, processamentos e registros; sem Upload). Os botões de credenciais de demonstração na tela de login preenchem o formulário.
 
-## 📁 Estrutura do Projeto
+Funcionalidades do painel:
+
+- **Login** (`/login`): formulário reativo, mensagem de sessão expirada e preenchimento rápido com os usuários seed.
+- **Shell autenticado**: sidebar (Dashboard, Upload CSV somente para ADMIN, Processamentos, Registros), nome/papel do usuário, logout e alternância de tema claro/escuro (persistido em `localStorage`).
+- **Dashboard** (`/dashboard`): cards de totais, barras por operadora e por UF e tabela de detalhamento (`/api/v1/dashboard/resumo`).
+- **Upload** (`/upload`, apenas `ROLE_ADMIN`): arrastar-e-soltar ou seleção múltipla, validação de `.csv`/tamanho (50 MB), fila com progresso por arquivo enviado sequencialmente, resultado do job e atalhos para processamentos/registros. Exibe erro amigável para 403/413/429/400.
+- **Processamentos** (`/processamentos`): últimos 20 jobs, status com badges, métricas, duração, data de início e linha expansível com `porOperadora`, finalização e `mensagemErro`.
+- **Registros** (`/registros`): filtros por UF e operadora, tamanho de página (10/20/50/100), tabela paginada com CNPJ formatado e badge de operadora, e botão **Exportar CSV** (Blob autenticado com os filtros atuais).
+
+Detalhes técnicos:
+
+- Angular 22 standalone components, **signals** e control flow (`@if`/`@for`), sem `zone.js`.
+- `AuthService` guarda a sessão em `localStorage`; `authInterceptor` funcional anexa `Authorization: Bearer <token>` nas chamadas `/api/**` e, em `401`, chama uma única vez `/api/v1/auth/refresh` (chamadas concorrentes compartilham a mesma renovação) e repete a requisição original; se o refresh falhar, limpa a sessão e redireciona para `/login?expirado=1`.
+- `errorInterceptor` exibe toasts com as mensagens JSON padronizadas do backend (exceto 401, tratado pelo fluxo de sessão).
+- Guardas funcionais: `authGuard` (rotas autenticadas) e `papelGuard('ROLE_ADMIN')` em `/upload`; o link de Upload também só aparece para ADMIN.
+- Desenvolvimento: `frontend/proxy.conf.json` encaminha `/api` para `http://localhost:8080` (configurado no `angular.json` em `serve.options.proxyConfig`), então não há CORS no `ng serve`. Para apontar diretamente para o backend em outro host/porta, ajuste o proxy ou publique o `dist/frontend/browser` atrás de um proxy reverso (ex.: nginx) que encaminhe `/api` ao backend; o CORS do backend já libera `http://localhost:4200` por padrão via `CORS_ALLOWED_ORIGINS`.
+- O painel usa CSS próprio com variáveis (tema claro/escuro) em vez do Angular Material previsto no plano original, para manter o bundle pequeno (~290 kB iniciais) e sem dependências extras de animação.
+
+## Estrutura do projeto
 
 ```
 ConsultaOperadoraV2/
-├── src/
-│   ├── main/
-│   │   ├── java/
-│   │   │   └── Main.java          # Classe principal
-│   │   └── resources/
-│   └── test/
-│       ├── java/
-│       └── resources/
-├── target/                         # Arquivos compilados
-├── pom.xml                         # Configuração Maven
-├── .gitignore
-├── LICENSE
+├── pom.xml                         # Parent Maven (core + backend)
+├── core/
+│   ├── pom.xml
+│   └── src/
+│       ├── main/java/br/com/consultaoperadora/
+│       │   ├── Main.java           # bootstrap do CLI
+│       │   ├── batch/              # pipeline em lote, motor sob demanda, métricas
+│       │   ├── config/             # AppConfig (env > -D > consulta-operadora.properties)
+│       │   ├── model/              # EmpresaRegistro, Operadora
+│       │   └── service/            # CnpjValidator, TelefoneNormalizer, OperadoraClassifier, CSV...
+│       ├── main/resources/         # consulta-operadora.properties, logback-cli.xml
+│       └── test/
+├── backend/
+│   ├── pom.xml
+│   └── src/
+│       ├── main/java/br/com/consultaoperadora/backend/
+│       │   ├── api/                # AuthController, PipelineV1Controller, ConsultaController, ApiErrorHandler...
+│       │   ├── config/             # CoreConfig (motor + OpenAPI)
+│       │   ├── dto/                # TokenResponse, JobResponse, RegistroResponse, DashboardV2Response...
+│       │   ├── entity/             # ArquivoOrigem, ProcessamentoJob, EmpresaRegistro, DuplicidadeLog, AppUser, RefreshToken
+│       │   ├── repository/         # Spring Data JPA
+│       │   ├── security/           # SecurityConfig, JwtService, filtros, entry point/access denied JSON
+│       │   └── service/            # IngestaoService (TX explícitas), UploadProcessingService, AuthService
+│       ├── main/resources/
+│       │   ├── application.properties
+│       │   └── db/migration/       # V1__init.sql, V2__security.sql
+│       └── test/                   # testes de integração (profile test, H2 memória)
+├── frontend/                       # painel Angular 22 (standalone + signals)
+│   ├── proxy.conf.json             # /api -> http://localhost:8080 no ng serve
+│   ├── angular.json
+│   └── src/app/
+│       ├── core/                   # models, AuthService, PipelineService, interceptors, guards, format, notifications
+│       ├── shared/                 # Toasts, CnpjPipe
+│       ├── features/               # login, dashboard, upload, processamentos, registros
+│       └── app.ts/html/css         # shell autenticado + tema + rotas
+├── PLANO_DE_MELHORIA.md
 └── README.md
 ```
 
-## 🔧 Funcionalidades Técnicas
+## Regras de negócio (resumo)
 
-### Detecção de Delimitadores
+- **CNPJ**: 14 dígitos; validação de formato e dígitos verificadores (módulo 11). No CLI, inválidos são descartados; na API, entram nas métricas de descarte (`cnpjInvalidosDescartados`).
+- **Telefones**: normalização de diversos formatos, regra do nono dígito para móveis, libphonenumber e fallback por prefixo.
+- **Operadora**: `CLARO`, `VIVO`, `TIM`, `OI`, `FIXO`, `SEM_OPERADORA` (quando há telefone mas não é possível identificar a operadora).
+- **Deduplicação**: por CNPJ (formato + DV), com auditoria: `DUPLICADO_INTERNO` (repetido no mesmo arquivo) e `CNPJ_JA_PERSISTIDO` (já existe no banco).
+- **Falhas**: arquivo inválido/ilegível faz rollback dos registros parciais e marca o job como `FALHA` com mensagem; UF não permitida no nome do arquivo é rejeitada antes de gravar.
 
-O sistema detecta automaticamente o delimitador usado no arquivo CSV testando:
-- Vírgula (`,`)
-- Ponto e vírgula (`;`)
-- Tabulação (`\t`)
+## Limitações e roadmap
 
-### Validação de Telefones
+Fases 0–6 do `PLANO_DE_MELHORIA.md` concluídas. Próxima etapa:
 
-- Normalização automática de formatos diversos
-- Aplicação da regra do nono dígito para números móveis
-- Validação usando a biblioteca libphonenumber
-- Fallback para identificação baseada em prefixos quando necessário
+- **Fase 7 — Documentação, observabilidade e entrega**: Actuator/Micrometer (health/metrics), Docker Compose (Postgres + backend + frontend), CI (Maven + npm) e ajustes de deploy do `dist/frontend/browser`.
 
-### Processamento Paralelo
+## Licença
 
-Utiliza `ExecutorService` com pool de threads configurável para processar múltiplos arquivos simultaneamente, otimizando o tempo de execução.
-
-### Deduplicação
-
-Mantém um `HashSet` de CNPJs processados para garantir que cada CNPJ apareça apenas uma vez nos arquivos de saída.
-
-## 📊 Métricas e Relatórios
-
-Ao final do processamento, o sistema exibe:
-
-- Tempo total de processamento
-- Número de arquivos processados com sucesso
-- Total de registros processados
-- Quantidade de arquivos CSV gerados
-- Taxa de sucesso do processamento
-- Distribuição de registros por operadora
-
-## ⚠️ Observações Importantes
-
-1. **Encoding**: Os arquivos CSV são lidos com encoding `ISO-8859-1`
-2. **Delimitador de Saída**: Os arquivos gerados usam ponto e vírgula (`;`) como delimitador
-3. **Região**: Apenas arquivos da região Nordeste são processados
-4. **Validação**: CNPJs inválidos ou duplicados são automaticamente descartados
-5. **Performance**: Para grandes volumes de dados, ajuste o `THREAD_POOL_SIZE` conforme o hardware disponível
-
-## 🐛 Tratamento de Erros
-
-O sistema possui tratamento robusto de erros:
-
-- Arquivos vazios ou corrompidos são logados e pulados
-- Erros de parsing são capturados e registrados
-- Falhas em arquivos individuais não interrompem o processamento dos demais
-- Stack traces completos são registrados no log para depuração
-
-## 📝 Licença
-
-Este projeto está licenciado sob a Licença MIT - veja o arquivo [LICENSE](LICENSE) para detalhes.
-
-## 👥 Contribuindo
-
-Contribuições são bem-vindas! Sinta-se à vontade para:
-
-1. Fazer fork do projeto
-2. Criar uma branch para sua feature (`git checkout -b feature/AmazingFeature`)
-3. Commit suas mudanças (`git commit -m 'Add some AmazingFeature'`)
-4. Push para a branch (`git push origin feature/AmazingFeature`)
-5. Abrir um Pull Request
-
-## 📧 Contato
-
-Para dúvidas, sugestões ou problemas, abra uma [issue](../../issues) no repositório.
-
----
-
-**Desenvolvido para processamento eficiente de dados de CNPJs**
+Este projeto está licenciado sob a Licença MIT — veja o arquivo [LICENSE](LICENSE) para detalhes.

@@ -19,10 +19,20 @@ import org.springframework.data.repository.query.Param;
  */
 public interface EmpresaRegistroRepository extends JpaRepository<EmpresaRegistro, Long> {
 
-    /** Pessimistic lock: serializa ingestões concorrentes e elimina corrida no UNIQUE de cnpj. */
+    /**
+     * Pessimistic lock nas linhas existentes do CNPJ. Evita o padrão
+     * {@code select count(...) ... for update}, que o PostgreSQL rejeita
+     * (FOR UPDATE não é permitido com funções de agregação) e que não trava
+     * linha nenhuma. A unicidade em si continua garantida por
+     * {@code uk_empresa_cnpj}.
+     */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("select count(e) > 0 from EmpresaRegistro e where e.cnpjDigitos = :cnpj")
-    boolean existsByCnpjForUpdate(@Param("cnpj") String cnpj);
+    @Query("select e.id from EmpresaRegistro e where e.cnpjDigitos = :cnpj")
+    java.util.List<Long> lockIdsByCnpj(@Param("cnpj") String cnpj);
+
+    default boolean existsByCnpjForUpdate(String cnpj) {
+        return !lockIdsByCnpj(cnpj).isEmpty();
+    }
 
     boolean existsByCnpjDigitos(String cnpj);
 

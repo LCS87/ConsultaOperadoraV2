@@ -1,25 +1,32 @@
 package br.com.consultaoperadora.backend.service;
 
 import br.com.consultaoperadora.backend.entity.ProcessamentoJobEntity;
+import br.com.consultaoperadora.backend.repository.ArquivoOrigemRepository;
 import br.com.consultaoperadora.backend.repository.DuplicidadeLogRepository;
 import br.com.consultaoperadora.backend.repository.EmpresaRegistroRepository;
+import br.com.consultaoperadora.backend.repository.ProcessamentoJobRepository;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
-import java.io.File;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.asyncDispatch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
@@ -33,6 +40,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
+@ActiveProfiles("test")
+@WithMockUser(username = "admin", roles = {"ADMIN", "USER"})
 class IngestaoPersistenciaIntegracaoTest {
 
     /**
@@ -64,7 +73,22 @@ class IngestaoPersistenciaIntegracaoTest {
     private DuplicidadeLogRepository duplicidades;
 
     @Autowired
+    private ProcessamentoJobRepository jobs;
+
+    @Autowired
+    private ArquivoOrigemRepository arquivos;
+
+    @Autowired
     private MockMvc mockMvc;
+
+    /** Isola cada teste: banco limpo antes de executar (independente da ordem). */
+    @BeforeEach
+    void limparBanco() {
+        duplicidades.deleteAll();
+        registros.deleteAll();
+        jobs.deleteAll();
+        arquivos.deleteAll();
+    }
 
     private Path escreverCsvTemporario(String nome, String conteudo) throws Exception {
         Path tmp = Files.createTempFile("ingestao-", ".csv");
@@ -130,33 +154,53 @@ class IngestaoPersistenciaIntegracaoTest {
 
     @Test
     void cicloHttpUploadV1DepoisConsultaExportEDashboard() throws Exception {
+        String nomeOriginal = "al_ciclo_http_" + System.nanoTime() + ".csv";
         MockMultipartFile file = new MockMultipartFile(
-                "file", "al_ciclo_http_" + System.nanoTime() + ".csv", "text/csv",
+                "file", nomeOriginal, "text/csv",
                 CSV_BASE.getBytes(StandardCharsets.ISO_8859_1));
 
         mockMvc.perform(multipart("/api/v1/arquivos/upload").file(file))
                 .andExpect(status().isAccepted())
                 .andExpect(jsonPath("$.uf").value("AL"))
                 .andExpect(jsonPath("$.status").value("CONCLUIDO"))
+                .andExpect(jsonPath("$.registrosInseridos").value(3))
+                // regressao: nunca expor o nome interno do arquivo temporario (up-<random>-...)
+                .andExpect(jsonPath("$.arquivo").value(nomeOriginal));
+
+        // GET /processamentos e /processamentos/{id} devolvem o mesmo nome de origem
+        mockMvc.perform(get("/api/v1/processamentos"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].arquivo").value(nomeOriginal));
+        Long jobId = jobs.findAll().get(0).getId();
+        mockMvc.perform(get("/api/v1/processamentos/" + jobId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.arquivo").value(nomeOriginal))
                 .andExpect(jsonPath("$.registrosInseridos").value(3));
 
         // Consulta paginada filtrada por UF
         mockMvc.perform(get("/api/v1/registros").param("uf", "AL").param("size", "50"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.totalElementos").isNumber());
+                .andExpect(jsonPath("$.totalElementos").value(3));
 
         // Busca por operadora inválida -> 400 com mensagem clara
         mockMvc.perform(get("/api/v1/registros").param("operadora", "FOOOPERADORA"))
                 .andExpect(status().isBadRequest());
 
-        // Dashboard reflete contagens reais do banco
+        // Dashboard reflete contagens reais do banco (regressao: cast String -> Operadora)
         mockMvc.perform(get("/api/v1/dashboard/resumo"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.totalRegistros").isNumber())
-                .andExpect(jsonPath("$.itens").isArray());
+                .andExpect(jsonPath("$.totalRegistros").value(3))
+                .andExpect(jsonPath("$.totalJobs").value(1))
+                .andExpect(jsonPath("$.itens").isArray())
+                .andExpect(jsonPath("$.itens[0].operadora").isString())
+                .andExpect(jsonPath("$.itens[0].uf").value("AL"));
 
         // Export CSV direto do banco: header + linhas, UTF-8 com BOM
-        var exportResult = mockMvc.perform(get("/api/v1/registros/export").param("uf", "AL"))
+        // (StreamingResponseBody e assincrono: precisa do asyncDispatch para o corpo ser escrito)
+        var exportInicial = mockMvc.perform(get("/api/v1/registros/export").param("uf", "AL"))
+                .andExpect(request().asyncStarted())
+                .andReturn();
+        var exportResult = mockMvc.perform(asyncDispatch(exportInicial))
                 .andExpect(status().isOk())
                 .andReturn();
         String corpo = new String(exportResult.getResponse().getContentAsByteArray(),
@@ -164,5 +208,30 @@ class IngestaoPersistenciaIntegracaoTest {
         assertThat(corpo).startsWith("\uFEFF"); // BOM
         assertThat(corpo).contains("cnpj_completo,razao_social");
         assertThat(corpo.lines().count()).isGreaterThanOrEqualTo(2);
+    }
+
+    @Test
+    void falhaDeLeituraMarcaJobComoFalhaEReverteRegistrosParciais() throws Exception {
+        // primeira linha valida (seria inserida) + segunda linha com aspas nao fechadas (IOException)
+        String csvQuebrado = """
+                cnpj_completo;razao_social;endereco_completo;email;ano_abertura;telefones
+                12.345.678/0001-95;Alpha Ltda;Rua A;a@a.com;2010;82-3311-1200
+                "aberto;sem;fechar
+                """;
+        Path csv = escreverCsvTemporario("al_quebrado.csv", csvQuebrado);
+
+        assertThatThrownBy(() -> ingestao.processar(csv))
+                .isInstanceOf(IOException.class);
+
+        // nenhum registro parcial pode ter sido commitado
+        assertThat(registros.count()).isZero();
+        // o job da falha sobreviveu ao rollback, com status FALHA e mensagem
+        assertThat(jobs.count()).isEqualTo(1);
+        ProcessamentoJobEntity job = jobs.findAll().get(0);
+        assertThat(job.getStatus().name()).isEqualTo("FALHA");
+        assertThat(job.getMensagemErro()).isNotBlank();
+        assertThat(job.getLinhasLidas()).isEqualTo(1);
+        assertThat(job.getFinalizadoEm()).isNotNull();
+        assertThat(arquivos.findAll().get(0).getNomeArquivo()).isEqualTo("al_quebrado.csv");
     }
 }
